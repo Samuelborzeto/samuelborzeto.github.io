@@ -393,6 +393,9 @@ h2.grp .more{margin-left:auto;background:none;border:0;color:var(--mut);font:600
 #info .pill{font-size:13px}
 #info .prov{margin-top:14px}
 #info .mini{width:118px}
+span.chip{display:inline-flex;align-items:center}
+.excard .card,.mini .card{width:100%}
+#info .shead .ibtn:first-child[data-pvback]{margin-right:4px}
 .exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 10px;margin-top:8px}
 .excard .ct{font-size:13px}
 .simadd{width:100%;height:36px;margin-top:6px;font-size:13px;padding:0 6px}
@@ -408,7 +411,8 @@ h2.grp .more{margin-left:auto;background:none;border:0;color:var(--mut);font:600
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toastBg);color:var(--toastInk);padding:11px 16px;border-radius:var(--rs);font-size:14px;font-weight:700;z-index:30;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center}
 .toast.show{opacity:1}
 .toast.act{pointer-events:auto;display:flex;align-items:center;gap:4px}
-.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px 6px;margin:-8px 0 -8px 6px}
+.toast.act{text-align:left;padding-right:10px}
+.toast button{flex:none;background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px 6px;margin:-8px 0 -8px 6px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.etop .poster{width:150px}.hero-c .poster{width:170px}}
 @media(max-width:400px){.count{display:none}}
@@ -831,8 +835,8 @@ function vExplore(){
   const plats = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x));
   if(!ex.results.length && !ex.loading && !ex.err && !ex.done) setTimeout(() => exLoad(false));
   const grid = ex.results.map((r, i) => { const has = db.items.some(x => x.source === r.source && x.sourceId === r.sourceId);
-    return `<div class="excard"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:12px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-      <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.year)}</div>
+    return `<div class="excard"><button class="card" data-expv="${i}" aria-label="Ver detalhes de ${esc(r.title)}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:12px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+      <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.year)}</div></button>
       ${has ? '<span class="cm c-assistindo" style="display:block;padding:9px 0">Na lista</span>' : `<button class="btn sec simadd" data-exadd="${i}">+ Quero ver</button>`}</div>`; }).join('');
   return `<span class="lbl" style="margin-top:0">Plataforma</span>
     <div class="chips">${plats.map(p => `<button class="chip ${ex.plat===p?'on':''}" data-explat="${esc(p)}">${esc(p)}</button>`).join('')}</div>
@@ -1036,8 +1040,8 @@ function simHtml(it){
   if(!sc) return '<span class="lbl">Parecidos com este</span><p class="note">Carregando…</p>';
   if(sc === 'erro' || !sc.length) return '';
   return `<span class="lbl">Parecidos com este</span><div class="row-scroll">${sc.map((r, i) => { const has = db.items.find(x => x.source === r.source && x.sourceId === r.sourceId);
-    return `<div class="mini"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:11px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-      <div class="ct">${esc(r.title)}</div><div class="cm">${esc([r.kind, r.year].filter(Boolean).join(' · '))}</div>
+    return `<div class="mini"><button class="card" data-simpv="${i}" aria-label="Ver detalhes de ${esc(r.title)}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:11px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+      <div class="ct">${esc(r.title)}</div><div class="cm">${esc([r.kind, r.year].filter(Boolean).join(' · '))}</div></button>
       ${has ? '<span class="cm c-assistindo">Na lista</span>' : `<button class="btn sec simadd" data-sim="${i}">+ Quero ver</button>`}</div>`; }).join('')}</div>`;
 }
 async function loadSim(it){
@@ -1063,7 +1067,7 @@ async function addSim(r, btn){
     toast(`${it.title}: no Quero ver`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); renderInfo(); toast('Desfeito'); });
   }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
 }
-function closeInfo(){ ui.infoId = null; ui.dice = null; ui.infoErr = false; $('#info').classList.remove('open'); if(!draft) document.body.style.overflow = ''; }
+function closeInfo(){ ui.infoId = null; ui.dice = null; ui.infoErr = false; ui.pv = null; $('#info').classList.remove('open'); if(!draft) document.body.style.overflow = ''; }
 async function fetchDetails(it){
   if(it.source === 'tmdb'){
     const d = await tmdb('/' + it.sourceId, {append_to_response:'videos', include_video_language:'pt,en,null'});
@@ -1112,6 +1116,75 @@ function renderInfo(){
   ${it.source === 'tmdb' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: TMDB</p>' : it.source === 'anilist' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: AniList (sinopse em inglês)</p>' : ''}`;
 }
 
+/* ---------- prévia de um título que ainda não está na lista ---------- */
+function openPreview(r, plat){
+  const back = ui.infoId ? {infoId: ui.infoId} : null;
+  ui.infoId = null; ui.dice = null;
+  ui.pv = {r, plat: plat || '', data: null, err: false, back};
+  renderPreview(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
+  fetchPreview(r).then(d => { if(ui.pv && ui.pv.r === r){ ui.pv.data = d; renderPreview(); } })
+    .catch(() => { if(ui.pv && ui.pv.r === r){ ui.pv.err = true; renderPreview(); } });
+}
+async function fetchPreview(r){
+  if(r.source === 'tmdb'){
+    const d = await tmdb(`/${r.mt}/${r.id}`, {append_to_response:'videos,watch/providers', include_video_language:'pt,en,null'});
+    let ov = d.overview || '';
+    if(!ov){ try{ ov = (await tmdb(`/${r.mt}/${r.id}`, {language:'en-US'})).overview || ''; }catch(e){} }
+    const vids = ((d.videos && d.videos.results) || []).filter(v => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
+    const v = vids.find(v => v.iso_639_1 === 'pt') || vids[0];
+    const wp = d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results.BR;
+    const facts = [];
+    if(r.mt === 'tv'){
+      if(d.number_of_seasons) facts.push(`${d.number_of_seasons} ${d.number_of_seasons===1?'temporada':'temporadas'}`);
+      if(d.number_of_episodes) facts.push(`${d.number_of_episodes} episódios`);
+      const rt = (d.episode_run_time||[])[0]; if(rt) facts.push(`episódios de ${rt} min`);
+      facts.push({'Returning Series':'em exibição','Ended':'finalizada','Canceled':'cancelada','In Production':'em produção'}[d.status] || '');
+    } else if(d.runtime){ facts.push(d.runtime >= 60 ? `${Math.floor(d.runtime/60)}h${d.runtime%60 ? ' ' + d.runtime%60 + 'min' : ''}` : `${d.runtime} min`); }
+    return {overview: ov, genres: (d.genres||[]).map(g => g.name), facts: facts.filter(Boolean), trailer: v ? 'https://www.youtube.com/watch?v=' + v.key : '',
+      prov: normProv(wp && wp.flatrate), rent: normProv(wp && [...(wp.rent||[]), ...(wp.buy||[])]), original: d.original_title || d.original_name || '', vote: d.vote_count > 50 ? d.vote_average : 0};
+  }
+  if(r.source === 'anilist'){
+    const d = await anilist('query($id:Int){Media(id:$id){description(asHtml:false) genres duration episodes status format averageScore studios(isMain:true){nodes{name}} trailer{id site}}}', {id: +r.sourceId});
+    const m = d.Media || {};
+    const facts = [m.episodes ? `${m.episodes} episódios` : '', m.duration ? `episódios de ${m.duration} min` : '',
+      {FINISHED:'finalizado', RELEASING:'em exibição', NOT_YET_RELEASED:'ainda não lançado', CANCELLED:'cancelado', HIATUS:'em hiato'}[m.status] || '',
+      ((m.studios && m.studios.nodes) || []).map(x => x.name).join(', ')];
+    return {overview: String(m.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim(), genres: m.genres || [], facts: facts.filter(Boolean),
+      trailer: m.trailer && m.trailer.site === 'youtube' ? 'https://www.youtube.com/watch?v=' + m.trailer.id : '', prov: [], rent: [], vote: m.averageScore ? m.averageScore / 10 : 0, en: true};
+  }
+  return {overview: '', genres: [], facts: [r.extra].filter(Boolean), trailer: '', prov: r.plats || [], rent: []};
+}
+function renderPreview(){
+  const pv = ui.pv; if(!pv) return;
+  const r = pv.r, d = pv.data;
+  const has = db.items.find(x => x.source === r.source && x.sourceId === r.sourceId);
+  const game = r.source === 'wikidata' || r.source === 'rawg';
+  const ov = d ? (d.overview ? `<p class="ov">${esc(d.overview)}</p>` : `<p class="note">${game ? 'A base de jogos não traz sinopse.' : 'Sem sinopse nessa base.'}</p>`) : pv.err ? '<p class="note">Não consegui carregar os detalhes agora.</p>' : '<p class="note">Carregando…</p>';
+  const head = `<div class="shead">${pv.back ? `<button class="ibtn" data-pvback="1" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : ''}<b class="hf" style="flex:1">${pv.back ? '' : 'Detalhes'}</b><button class="ibtn" data-close="1" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`;
+  $('#info').innerHTML = `${head}
+  <div class="itop"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360}">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" onerror="this.remove()">` : ''}</span>
+    <div class="f"><h3 class="hf">${esc(r.title)}</h3>
+      ${d && d.original && d.original !== r.title ? `<span class="note">${esc(d.original)}</span>` : ''}
+      <span class="meta">${esc([r.kind, r.year].filter(Boolean).join(' · '))}</span>
+      ${d && d.vote ? `<span class="meta">Nota do público: ${String(Math.round(d.vote*10)/10).replace('.',',')}/10</span>` : ''}
+      ${d && d.facts.length ? `<span class="meta">${esc(d.facts.join(' · '))}</span>` : ''}</div></div>
+  <div class="iact">${has ? `<button class="btn" data-pvopen="${esc(has.id)}">Ver na minha lista</button>`
+    : `<button class="btn" data-pvadd="1">${game ? '+ Quero jogar' : '+ Quero ver'}</button><button class="btn sec" data-pvedit="1">Adicionar e editar</button>`}
+    ${d && d.trailer ? `<a class="btn sec" href="${esc(d.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
+  ${d && d.prov.length ? `<span class="lbl">${game ? 'Plataformas' : 'Onde assistir no Brasil (assinatura)'}</span><div class="prov" style="margin-top:0">${d.prov.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+  ${d && !d.prov.length && d.rent.length ? `<span class="lbl">Para alugar ou comprar</span><div class="prov" style="margin-top:0">${d.rent.slice(0,5).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+  ${d && d.genres.length ? `<div class="prov">${d.genres.slice(0,5).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+  <span class="lbl">Sinopse${d && d.en ? ' (em inglês)' : ''}</span>${ov}
+  <p class="note" style="font-size:12px;margin-top:18px">${r.source === 'tmdb' ? 'Dados: TMDB' : r.source === 'anilist' ? 'Dados: AniList' : 'Dados: Wikidata'}</p>`;
+}
+async function pvItem(){
+  const pv = ui.pv, r = pv.r;
+  const it = r.source === 'tmdb' ? await fromTmdb(r) : r.source === 'rawg' ? fromRawg(r) : r.source === 'wikidata' ? fromWiki(r) : await fromAnilist(r);
+  if(pv.plat && !it.platform) it.platform = pv.plat;
+  if(pv.data && pv.data.overview){ it.overview = pv.data.overview; it.genres = pv.data.genres; it.trailer = pv.data.trailer; it.detailAt = Date.now(); }
+  return it;
+}
+
 /* ---------- o que eu vejo hoje? ---------- */
 const DICE_TIME = [['qualquer','Qualquer tempo'],['30','30 min'],['60','1 hora'],['120','2h ou mais']];
 function openDice(){
@@ -1157,6 +1230,23 @@ $('#info').addEventListener('click', e => {
   const t = e.target.closest('button'); if(!t) return;
   const ds = t.dataset, find = id => db.items.find(i => i.id === id);
   if(ds.close){ closeInfo(); return; }
+  if(ds.pvback){ const b = ui.pv && ui.pv.back; ui.pv = null; if(b && b.infoId){ const it = find(b.infoId); if(it){ openInfo(it); return; } } closeInfo(); return; }
+  if(ds.pvopen){ const it = find(ds.pvopen); ui.pv = null; if(it) openInfo(it); return; }
+  if(ds.simpv){ const cur = db.items.find(i => i.id === ui.infoId); const r = cur && simCache[cur.id] && simCache[cur.id][+ds.simpv]; if(r) openPreview(r); return; }
+  if(ds.pvedit || ds.pvadd){
+    t.disabled = true; t.textContent = 'Adicionando…';
+    (async () => {
+      try{
+        const it = await pvItem();
+        if(ds.pvedit){ closeInfo(); openEditor(it, true); return; }
+        Object.keys(it).forEach(k => { if(k[0] === '_') delete it[k]; });
+        it.status = 'quero'; it.addedAt = it.updatedAt = Date.now(); it.order = queue().length;
+        db.items.unshift(it); save(); render(); renderPreview();
+        toast(`${it.title}: ${isGame(it) ? 'no Quero jogar' : 'no Quero ver'}`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); if(ui.pv) renderPreview(); toast('Desfeito'); });
+      }catch(err){ toast(err.message); renderPreview(); }
+    })();
+    return;
+  }
   if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); return; }
   if(ds.done){ const it = find(ds.done); if(it) markDone(it); return; }
   if(ds.edit){ const it = find(ds.edit); closeInfo(); if(it) openEditor(it, false); return; }
@@ -1485,12 +1575,9 @@ $('#main').addEventListener('click', async e => {
   else if(ds.impall){ ui.imp.rows.forEach(r => r.on = ds.impall === '1'); render(); }
   else if(ds.pick){
     const r = ui.results[+ds.pick]; if(!r) return;
-    const dup = db.items.find(it=>it.source===r.source && it.sourceId===r.sourceId);
-    if(dup){ openEditor(dup, false); return; }
-    t.disabled = true;
-    try{ openEditor(r.source==='tmdb' ? await fromTmdb(r) : r.source==='rawg' ? fromRawg(r) : r.source==='wikidata' ? fromWiki(r) : await fromAnilist(r), true); }catch(err){ toast(err.message); }
-    t.disabled = false;
+    openPreview(r, ui.share && ui.share.platform);
   }
+  else if(ds.expv){ const r = ui.ex && ui.ex.results[+ds.expv]; if(r) openPreview(r, ui.ex.plat); }
   else if(t.id === 'manualGo') openEditor(newItem({}), true);
   else if(t.id === 'csvGo') $('#csvPick').click();
   else if(t.id === 'impCancel'){ ui.imp = null; render(); }
