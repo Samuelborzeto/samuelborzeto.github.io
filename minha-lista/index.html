@@ -1113,6 +1113,7 @@ function renderInfo(){
   ${fmtRun(it) ? `<p class="note">${esc(fmtRun(it))}</p>` : ''}
   ${it.note ? `<span class="lbl">Sua anotação</span><p class="ov">${esc(it.note)}</p>` : ''}
   ${simHtml(it)}
+  <p style="margin-top:28px"><button class="btn danger wide" data-idel="${esc(it.id)}">${ui.delArm === it.id ? 'Toque de novo para excluir' : 'Excluir da lista'}</button></p>
   ${it.source === 'tmdb' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: TMDB</p>' : it.source === 'anilist' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: AniList (sinopse em inglês)</p>' : ''}`;
 }
 
@@ -1230,6 +1231,12 @@ $('#info').addEventListener('click', e => {
   const t = e.target.closest('button'); if(!t) return;
   const ds = t.dataset, find = id => db.items.find(i => i.id === id);
   if(ds.close){ closeInfo(); return; }
+  if(ds.idel){
+    if(ui.delArm !== ds.idel){ ui.delArm = ds.idel; renderInfo(); setTimeout(() => { if(ui.delArm === ds.idel){ ui.delArm = null; if(ui.infoId) renderInfo(); } }, 4000); return; }
+    const it = find(ds.idel); ui.delArm = null; if(!it) return;
+    const undo = snapshot(it);
+    db.items = db.items.filter(i => i.id !== it.id); save(); closeInfo(); render(); toast(`${it.title}: excluído`, undo); return;
+  }
   if(ds.pvback){ const b = ui.pv && ui.pv.back; ui.pv = null; if(b && b.infoId){ const it = find(b.infoId); if(it){ openInfo(it); return; } } closeInfo(); return; }
   if(ds.pvopen){ const it = find(ds.pvopen); ui.pv = null; if(it) openInfo(it); return; }
   if(ds.simpv){ const cur = db.items.find(i => i.id === ui.infoId); const r = cur && simCache[cur.id] && simCache[cur.id][+ds.simpv]; if(r) openPreview(r); return; }
