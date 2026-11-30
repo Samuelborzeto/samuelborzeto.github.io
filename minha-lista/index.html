@@ -68,7 +68,7 @@ main{padding:14px 16px 24px;max-width:1100px;margin:0 auto;position:relative}
 [data-skin=locadora] .chip{border:0;border-radius:6px}
 [data-skin=manga] .chip{border:2px solid #111;border-radius:0;font-weight:700}
 .chip.on{background:var(--chipOn);color:var(--chipOnInk);border-color:var(--chipOn);font-weight:700}
-.frow{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.15fr) minmax(0,1.07fr);gap:8px;margin-bottom:10px}
+.frow{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr) minmax(0,1fr);gap:8px;margin-bottom:10px}
 .frow select{width:100%;-webkit-appearance:none;appearance:none;padding:0 26px 0 12px;font-size:14px;text-overflow:ellipsis;white-space:nowrap;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 select,.inp,textarea{height:44px;border-radius:var(--rs);border:1px solid var(--line);background:var(--s1);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
 [data-skin=manga] select,[data-skin=manga] .inp,[data-skin=manga] textarea{border:2px solid #111}
@@ -94,9 +94,9 @@ textarea{height:90px;padding:10px 12px;resize:vertical}
 [data-skin=locadora] .ct{font-family:var(--fh);font-weight:400;text-transform:uppercase;font-size:16px}
 .cm{font-size:12px;color:var(--mut);margin-top:2px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
-.c-quero{color:#a3a3b8}.c-assistindo{color:#36c98a}.c-pausado{color:#f2b33d}.c-concluido{color:#6fb3ff}.c-largado{color:#ff6b6b}
-[data-skin=locadora] .badge.c-quero,[data-skin=locadora] .badge.c-assistindo,[data-skin=locadora] .badge.c-pausado,[data-skin=locadora] .badge.c-concluido,[data-skin=locadora] .badge.c-largado{color:#fff}
-.b-quero{background:#8f8fa6}.b-assistindo{background:#36c98a}.b-pausado{background:#f2b33d}.b-concluido{background:#58a6ff}.b-largado{background:#ef5350}
+.c-quero{color:#a3a3b8}.c-assistindo{color:#36c98a}.c-pausado{color:#f2b33d}.c-concluido{color:#6fb3ff}.c-largado{color:#ff6b6b}.c-platinado{color:#d9b8ff}
+[data-skin=locadora] .badge.c-quero,[data-skin=locadora] .badge.c-assistindo,[data-skin=locadora] .badge.c-pausado,[data-skin=locadora] .badge.c-concluido,[data-skin=locadora] .badge.c-largado,[data-skin=locadora] .badge.c-platinado{color:#fff}
+.b-quero{background:#8f8fa6}.b-assistindo{background:#36c98a}.b-pausado{background:#f2b33d}.b-concluido{background:#58a6ff}.b-largado{background:#ef5350}.b-platinado{background:#b88cff}
 
 /* lista em linhas */
 .lrows{display:flex;flex-direction:column}
@@ -193,8 +193,9 @@ nav button.on{color:var(--navOn)}
 nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;width:42px;height:32px;padding:4px 9px}
 [data-skin=manga] nav button.add svg{border-radius:0}
 
-.seg{margin-bottom:16px !important;display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));background:var(--s1);border-radius:var(--rs);padding:4px;gap:4px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
-.seg button{height:42px;border:0;border-radius:calc(var(--rs) - 3px);background:none;font-size:13px;color:var(--mut);padding:0 8px;white-space:nowrap}
+.seg{margin-bottom:16px !important;display:flex;overflow-x:auto;scrollbar-width:none;background:var(--s1);border-radius:var(--rs);padding:4px;gap:4px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
+.seg::-webkit-scrollbar{display:none}
+.seg button{flex:1 0 auto;height:42px;border:0;border-radius:calc(var(--rs) - 3px);background:none;font-size:13px;color:var(--mut);padding:0 8px;white-space:nowrap}
 .seg button.on{background:var(--chipOn);color:var(--chipOnInk);font-weight:700}
 .sform{display:flex;gap:10px;margin-bottom:4px}
 .btn{height:44px;padding:0 16px;border-radius:var(--rs);border:var(--bw) solid var(--bc);background:var(--acc);color:var(--accInk);font-weight:700;flex:none;box-shadow:var(--btnShadow)}
@@ -299,25 +300,31 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
-const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['largado','Largado']];
+const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
+const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
+const isGame = it => it && it.type === 'jogo';
+const sname = it => isGame(it) ? GNAME[it.status] : SNAME[it.status];
+const statusList = game => game ? STATUS.map(([k])=>[k, GNAME[k]]) : STATUS.filter(([k])=>k!=='platinado');
 const SNAME = Object.fromEntries(STATUS);
-const TYPES = [['filme','Filme'],['serie','Série'],['anime','Anime']];
+const TYPES = [['filme','Filme'],['serie','Série'],['anime','Anime'],['jogo','Jogo']];
 const TNAME = Object.fromEntries(TYPES);
 const DEF_PLAT = ['Netflix','Prime Video','Disney+','Max','Crunchyroll','Globoplay','Apple TV+','Paramount+','YouTube','Outra'];
+const DEF_GPLAT = ['PS5','PS4','Xbox Series','Xbox One','Nintendo Switch','PC (Steam)','PC (Epic)','PC (Game Pass)','Celular','Outra'];
+const RAWG_MAP = {'PlayStation 5':'PS5','PlayStation 4':'PS4','Xbox Series S/X':'Xbox Series','Xbox One':'Xbox One','Nintendo Switch':'Nintendo Switch','PC':'PC (Steam)','iOS':'Celular','Android':'Celular','macOS':'PC (Steam)','Linux':'PC (Steam)'};
 const PROV_MAP = {'Amazon Prime Video':'Prime Video','Amazon Prime Video with Ads':'Prime Video','Disney Plus':'Disney+','Apple TV Plus':'Apple TV+','Apple TV':'Apple TV+','Paramount Plus':'Paramount+','HBO Max':'Max','Netflix Standard with Ads':'Netflix','Netflix basic with Ads':'Netflix'};
 const IMG = 'https://image.tmdb.org/t/p/w342';
 const ANI_OK = new Set(['TV','TV_SHORT','ONA']);
 
 /* textos e detalhes de cada tema */
 const SKINS = {
-  cinema:  {name:'Sala de cinema', brand:'Minha Lista', count:n=>`${n} ${n===1?'título':'títulos'}`, kick:'Assistindo agora', more:'Continuar', paused:'Pausados', plus:'+1 episódio', done:'Marcar como concluído', navW:'Assistindo', navL:'Lista', theme:'#0b0b10', sw:'background:radial-gradient(120% 90% at 70% 0%,#5b2a86,#0b0b10);color:#fff;font-family:Sora,sans-serif;font-weight:800'},
-  locadora:{name:'Locadora', brand:'Minha Locadora', count:n=>`${n} ${n===1?'FITA':'FITAS'}`, kick:'No videocassete agora', more:'Na prateleira', paused:'Devolvidas pela metade', plus:'+1 episódio', done:'Devolver: concluído', navW:'Assistindo', navL:'Prateleira', theme:'#ffd400', sw:'background:#1d3fbf;color:#ffd400;font-family:Anton,Impact,sans-serif;text-transform:uppercase'},
-  manga:   {name:'Mangá', brand:'Minha Lista', count:n=>`VOL. ${n}`, kick:'', more:'Continua…', paused:'Em hiato', plus:'+1 EP!', done:'FIM!', navW:'Assistindo', navL:'Lista', theme:'#f6f3ea', sw:'background:radial-gradient(circle,rgba(0,0,0,.3) 1px,transparent 1.3px) 0 0/5px 5px,#f6f3ea;color:#111;font-family:\'Dela Gothic One\',Impact,sans-serif;border-bottom:3px solid #111'}
+  cinema:  {name:'Sala de cinema', brand:'Minha Lista', count:n=>`${n} ${n===1?'título':'títulos'}`, kick:'Assistindo agora', more:'Continuar', paused:'Pausados', plus:'+1 episódio', done:'Marcar como concluído', plusG:'+1 hora', doneG:'Zerei!', kickG:'Jogando agora', navW:'Assistindo', navL:'Lista', theme:'#0b0b10', sw:'background:radial-gradient(120% 90% at 70% 0%,#5b2a86,#0b0b10);color:#fff;font-family:Sora,sans-serif;font-weight:800'},
+  locadora:{name:'Locadora', brand:'Minha Locadora', count:n=>`${n} ${n===1?'FITA':'FITAS'}`, kick:'No videocassete agora', more:'Na prateleira', paused:'Devolvidas pela metade', plus:'+1 episódio', done:'Devolver: concluído', plusG:'+1 hora', doneG:'Zerei!', kickG:'No console agora', navW:'Assistindo', navL:'Prateleira', theme:'#ffd400', sw:'background:#1d3fbf;color:#ffd400;font-family:Anton,Impact,sans-serif;text-transform:uppercase'},
+  manga:   {name:'Mangá', brand:'Minha Lista', count:n=>`VOL. ${n}`, kick:'', more:'Continua…', paused:'Em hiato', plus:'+1 EP!', done:'FIM!', plusG:'+1 HORA!', doneG:'ZEREI!', kickG:'', navW:'Assistindo', navL:'Lista', theme:'#f6f3ea', sw:'background:radial-gradient(circle,rgba(0,0,0,.3) 1px,transparent 1.3px) 0 0/5px 5px,#f6f3ea;color:#111;font-family:\'Dela Gothic One\',Impact,sans-serif;border-bottom:3px solid #111'}
 };
 const SKIN_ORDER = ['cinema','locadora','manga'];
 const SPINES = [['#14141a','#fff','#36c98a'],['#ff3b30','#fff','#fff'],['#f4ead2','#14141a','#f2a93b'],['#0d1f66','#fff','#58a6ff'],['#2a9d5c','#fff','#ffd400'],['#f2a93b','#14141a','#14141a']];
 
-const blank = () => ({items:[], settings:{tmdbKey:'', platforms:DEF_PLAT.slice(), lastRefresh:0, lastBackup:0, skin:'cinema'}});
+const blank = () => ({items:[], settings:{tmdbKey:'', rawgKey:'', platforms:DEF_PLAT.slice(), gamePlatforms:DEF_GPLAT.slice(), lastRefresh:0, lastBackup:0, skin:'cinema'}});
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(KEY));
@@ -353,6 +360,11 @@ function applySkin(){
 function setSkin(k){ db.settings.skin = k; save(); applySkin(); render(); toast(`Tema: ${SKINS[k].name}`); }
 
 function prog(it){
+  if(isGame(it)){
+    if(!it.track) return null;
+    const h = +it.hours || 0, pc = Math.min(100, +it.pct || 0);
+    return {game:true, cur:0, multi:false, watched:h, eps:0, label:`${h}h${pc ? ' · '+pc+'%' : ''}`, long:`${h} ${h===1?'hora jogada':'horas jogadas'}${pc ? ' · '+pc+'%' : ''}`, pct:pc/100, spct:pc/100, done:false};
+  }
   if(!it.track || !it.seasons || !it.seasons.length) return null;
   let total = 0, w = 0, unknown = false, known = 0;
   it.seasons.forEach(s => { const e = +s.eps || 0; if(!e){ unknown = true; return; } known++; total += e; w += Math.min(+s.watched||0, e); });
@@ -377,6 +389,11 @@ function meta(it){ return [TNAME[it.type], it.platform, it.year].filter(Boolean)
 
 function plusOne(it){
   const p = prog(it); if(!p) return;
+  if(p.game){
+    it.hours = (+it.hours||0) + 1;
+    if(it.status === 'quero' || it.status === 'pausado') it.status = 'assistindo';
+    it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: ${prog(it).label}`); return;
+  }
   const s = it.seasons[p.cur];
   if(+s.eps && (+s.watched||0) >= +s.eps){ toast('Tudo assistido'); return; }
   s.watched = (+s.watched||0) + 1;
@@ -387,7 +404,7 @@ function plusOne(it){
   else toast(`${it.title}: ${np.label}`);
   save(); render();
 }
-function markDone(it){ it.status = 'concluido'; it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: concluído`); }
+function markDone(it){ it.status = 'concluido'; it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: ${isGame(it) ? 'zerado' : 'concluído'}`); }
 
 /* ---------- telas ---------- */
 function render(){
@@ -404,14 +421,15 @@ const matchQ = it => !ui.q || norm(it.title + ' ' + (it.original||'')).includes(
 
 function heroBtn(it, cls){
   const p = prog(it);
-  return p ? `<button class="big ${cls||''}" data-plus="${esc(it.id)}">${esc(S().plus)}</button>`
-           : `<button class="big ${cls||''}" data-done="${esc(it.id)}">${esc(S().done)}</button>`;
+  const g = isGame(it);
+  return p ? `<button class="big ${cls||''}" data-plus="${esc(it.id)}">${esc(g ? S().plusG : S().plus)}</button>`
+           : `<button class="big ${cls||''}" data-done="${esc(it.id)}">${esc(g ? S().doneG : S().done)}</button>`;
 }
 function heroCinema(it){
   const p = prog(it), a = airTxt(it);
   return `<section class="hero-c" style="--g1:hsl(${hash(it.title)%360} 45% 32%)"><div class="glow"></div><div class="in">
     <div class="top"><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}</button>
-      <div><div class="kick">${esc(S().kick.toUpperCase())}</div><h3>${esc(it.title)}</h3><div class="meta">${esc(meta(it))}</div></div></div>
+      <div><div class="kick">${esc((isGame(it) ? S().kickG : S().kick).toUpperCase())}</div><h3>${esc(it.title)}</h3><div class="meta">${esc(meta(it))}</div></div></div>
     ${p ? `<div><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div>
       <div class="track" style="margin-top:8px"><i style="width:${Math.round((p.eps?p.spct:p.pct)*100)}%"></i></div></div>` : ''}
     ${a ? `<div class="air">${esc(a)}</div>` : ''}
@@ -423,7 +441,7 @@ function heroLocadora(it){
   const segs = n ? `<div class="segs" aria-label="${p.watched} de ${p.eps} episódios">${Array.from({length:n},(_,i)=>`<span class="${i<p.watched?'on':''}"></span>`).join('')}</div>`
     : p ? `<div class="track" style="background:#dfe3f3"><i style="width:${Math.round(p.pct*100)}%;background:#1d3fbf"></i></div>` : '';
   const stk = it.airing && a ? 'LANÇAMENTO' : (it.rating >= 5 ? 'CLÁSSICO' : '');
-  return `<span class="label hf">${esc(S().kick)}</span>
+  return `<span class="label hf">${esc(isGame(it) ? S().kickG : S().kick)}</span>
   <section class="hero-l"><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}${stk?`<span class="sticker">${stk}</span>`:''}</button>
     <div class="info"><h3>${esc(it.title)}</h3><span class="meta">${esc(meta(it))}</span>
       ${p ? `<b style="font-size:15px">${esc(p.label)}</b>${segs}` : ''}
@@ -432,9 +450,9 @@ function heroLocadora(it){
 }
 function heroManga(it){
   const p = prog(it), a = airTxt(it, true);
-  const bubble = p ? (p.eps ? `Episódio ${p.watched}!<br>Faltam ${Math.max(0,p.eps-p.watched)}` : `Episódio ${p.watched}!`) : `${esc(SNAME[it.status])}!`;
-  const num = p ? (p.eps ? `${p.watched}/${p.eps}` : `${p.watched}`) : esc((TNAME[it.type]||'').toUpperCase());
-  const red = a ? `<span class="sm">PRÓXIMO</span><b>${esc(a.toUpperCase())}</b>` : `<span class="sm">${esc((it.platform||'SEM PLATAFORMA').toUpperCase())}</span><b>${esc(SNAME[it.status].toUpperCase())}</b>`;
+  const bubble = p && p.game ? `Jogando!<br>${p.watched}h` : p ? (p.eps ? `Episódio ${p.watched}!<br>Faltam ${Math.max(0,p.eps-p.watched)}` : `Episódio ${p.watched}!`) : `${esc(sname(it))}!`;
+  const num = p && p.game ? (it.pct ? `${Math.min(100,+it.pct)}%` : `${p.watched}h`) : p ? (p.eps ? `${p.watched}/${p.eps}` : `${p.watched}`) : esc((TNAME[it.type]||'').toUpperCase());
+  const red = a ? `<span class="sm">PRÓXIMO</span><b>${esc(a.toUpperCase())}</b>` : `<span class="sm">${esc((it.platform||'SEM PLATAFORMA').toUpperCase())}</span><b>${esc(sname(it).toUpperCase())}</b>`;
   return `<section class="hero-m">
     <button class="p1" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}"><span class="poster">${poster(it)}</span><b>${esc(it.title)}</b></button>
     <div class="p2"><div class="bubble">${bubble}</div><div><div class="sm">${p && p.multi ? 'TEMPORADA '+(p.cur+1) : esc((TNAME[it.type]||'').toUpperCase())}</div><div class="num">${num}</div></div></div>
@@ -446,22 +464,22 @@ function miniCard(it){
   const p = prog(it);
   return `<div class="mini"><button class="card" data-open="${esc(it.id)}"><span class="poster">${poster(it)}${p?`<span class="bar"><i style="width:${Math.round(p.pct*100)}%"></i></span>`:''}</span>
     <div class="ct">${esc(it.title)}</div><div class="cm">${esc(p ? p.label : meta(it))}</div></button>
-    ${p ? `<button class="plus-s" data-plus="${esc(it.id)}" aria-label="Mais 1 episódio em ${esc(it.title)}">+1</button>` : ''}</div>`;
+    ${p ? `<button class="plus-s" data-plus="${esc(it.id)}" aria-label="Mais 1 em ${esc(it.title)}">${p.game ? '+1h' : '+1'}</button>` : ''}</div>`;
 }
 function spine(it){
   const [bg, fg, mark] = SPINES[hash(it.title) % SPINES.length];
   const p = prog(it);
   return `<div class="spine" style="background:${bg};color:${fg}"><span class="bar2" style="background:${mark}"></span>
     <button class="nm" data-open="${esc(it.id)}" style="background:none;border:0;color:inherit;text-align:left;padding:8px 0">${esc(it.title)}</button>
-    <span class="pg" style="color:${fg==='#fff'?'#ffd400':'#14141a'}">${esc(p ? p.label : SNAME[it.status].toUpperCase())}</span>
-    ${p ? `<button class="p1b" data-plus="${esc(it.id)}" aria-label="Mais 1 episódio em ${esc(it.title)}">+1</button>` : ''}</div>`;
+    <span class="pg" style="color:${fg==='#fff'?'#ffd400':'#14141a'}">${esc(p ? p.label : sname(it).toUpperCase())}</span>
+    ${p ? `<button class="p1b" data-plus="${esc(it.id)}" aria-label="Mais 1 em ${esc(it.title)}">${p.game ? '+1h' : '+1'}</button>` : ''}</div>`;
 }
 function vWatching(){
   const by = (a,b)=>(b.updatedAt||0)-(a.updatedAt||0);
   const w = db.items.filter(i => i.status === 'assistindo').sort(by);
   const pz = db.items.filter(i => i.status === 'pausado').sort(by);
   const soon = db.items.filter(i => i.status !== 'concluido' && i.status !== 'largado' && i.airing && i.airing.at > Date.now() - 864e5 && i.airing.at < Date.now() + 7*864e5).sort((a,b)=>a.airing.at-b.airing.at);
-  if(!w.length && !pz.length) return `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo", ou adicione um novo no botão +.</div>`;
+  if(!w.length && !pz.length) return `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo" (ou "Jogando"), ou adicione um novo no botão +.</div>`;
   const skin = db.settings.skin;
   const [hero, ...rest] = w;
   let html = hero ? (skin === 'locadora' ? heroLocadora(hero) : skin === 'manga' ? heroManga(hero) : heroCinema(hero)) : '';
@@ -476,13 +494,13 @@ function vList(){
   let items = db.items.filter(i => (ui.status==='todos' || i.status===ui.status) && (ui.type==='todos' || i.type===ui.type) && (!ui.plat || i.platform===ui.plat) && matchQ(i));
   const sorters = {recente:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0), nome:(a,b)=>a.title.localeCompare(b.title,'pt-BR'), nota:(a,b)=>(b.rating||0)-(a.rating||0)};
   items.sort(sorters[ui.sort]);
-  const chips = [['todos','Todos'], ...STATUS].map(([k,n]) => {
+  const chips = [['todos','Todos'], ...statusList(ui.type==='jogo')].filter(([k]) => k !== 'platinado' || ui.type==='jogo' || db.items.some(i=>i.status==='platinado')).map(([k,n]) => {
     const c = k==='todos' ? db.items.length : db.items.filter(i=>i.status===k).length;
     return `<button class="chip ${ui.status===k?'on':''}" data-fs="${k}">${n} ${c}</button>`;
   }).join('');
   const lay = db.settings.listLayout || 'linhas';
   const cardG = it => { const p = prog(it); return `<button class="card" data-open="${esc(it.id)}">
-      <span class="poster">${poster(it)}<span class="badge c-${esc(it.status)}">${esc(SNAME[it.status])}</span>${p ? `<span class="bar"><i style="width:${Math.round(p.pct*100)}%"></i></span>` : ''}</span>
+      <span class="poster">${poster(it)}<span class="badge c-${esc(it.status)}">${esc(sname(it))}</span>${p ? `<span class="bar"><i style="width:${Math.round(p.pct*100)}%"></i></span>` : ''}</span>
       <div class="ct">${esc(it.title)}</div><div class="cm">${esc((p ? p.label+' · ' : '') + meta(it))}</div></button>`; };
   const rowL = (it, grouped) => {
     if(db.settings.skin === 'locadora') return spine(it);
@@ -491,14 +509,14 @@ function vList(){
       <span class="li"><b>${esc(it.title)}</b><span class="cm">${esc(meta(it))}</span>
       ${p ? `<span class="lp"><span>${esc(p.label)}</span><span class="track"><i style="width:${Math.round(p.pct*100)}%"></i></span></span>` : ''}
       ${it.rating ? `<span class="lst">${'★'.repeat(it.rating)}</span>` : ''}</span>
-      ${grouped ? '' : `<span class="pill"><span class="dot b-${esc(it.status)}"></span>${esc(SNAME[it.status])}</span>`}</button>
-      ${p && it.status !== 'concluido' ? `<button class="lplus" data-plus="${esc(it.id)}" aria-label="Mais 1 episódio em ${esc(it.title)}">+1</button>` : ''}</div>`;
+      ${grouped ? '' : `<span class="pill"><span class="dot b-${esc(it.status)}"></span>${esc(sname(it))}</span>`}</button>
+      ${p && it.status !== 'concluido' && it.status !== 'platinado' ? `<button class="lplus" data-plus="${esc(it.id)}" aria-label="Mais 1 em ${esc(it.title)}">${p.game ? '+1h' : '+1'}</button>` : ''}</div>`;
   };
   const block = (arr, grouped) => lay === 'capas' ? `<div class="grid">${arr.map(cardG).join('')}</div>` : `<div class="lrows">${arr.map(it => rowL(it, grouped)).join('')}</div>`;
   let body;
   if(!items.length) body = db.items.length ? `<div class="empty"><b class="hf">Nada com esse filtro</b>Troque o status, o tipo ou a plataforma.</div>`
-    : `<div class="empty"><b class="hf">Sua lista está vazia</b>Toque em Adicionar para buscar um filme, série ou anime, ou importe o histórico da Netflix.</div>`;
-  else if(ui.status === 'todos' && ui.sort === 'recente') body = STATUS.map(([k,n]) => { const g = items.filter(i=>i.status===k); return g.length ? `<h2 class="hf">${esc(n)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
+    : `<div class="empty"><b class="hf">Sua lista está vazia</b>Toque em Adicionar para buscar um filme, série, anime ou jogo, ou importe o histórico da Netflix.</div>`;
+  else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = items.filter(i=>i.status===k); return g.length ? `<h2 class="hf">${esc(n)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
   else body = block(items);
   return `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
     <div class="frow">
@@ -510,22 +528,25 @@ function vList(){
     </div>${body}`;
 }
 function vAdd(){
-  const seg = [['tmdb','Filme/Série'],['anilist','Anime'],['manual','Manual'],['netflix','Netflix']].map(([k,n])=>`<button data-src="${k}" class="${ui.src===k?'on':''}">${n}</button>`).join('');
+  const seg = [['tmdb','Filme/Série'],['anilist','Anime'],['rawg','Jogo'],['manual','Manual'],['netflix','Netflix']].map(([k,n])=>`<button data-src="${k}" class="${ui.src===k?'on':''}">${n}</button>`).join('');
   const shareBanner = ui.share ? `<div class="banner">Recebido${ui.share.platform ? ' da '+esc(ui.share.platform) : ''}: escolha o título certo abaixo${ui.share.platform ? ' e a plataforma já vem preenchida' : ''}.</div>` : '';
   if(ui.src === 'manual') return `<div class="seg">${seg}</div>
     <div class="panel"><b>Cadastro manual</b><p class="note">Para o que não aparece na busca. Você preenche título, tipo, capa (foto do celular) e, se quiser, temporadas e episódios.</p>
     <p style="margin-top:12px"><button class="btn wide" id="manualGo">Começar cadastro</button></p></div>`;
   if(ui.src === 'netflix') return `<div class="seg">${seg}</div>${vImport()}`;
-  const noKey = ui.src === 'tmdb' && !db.settings.tmdbKey.trim();
+  const noKey = (ui.src === 'tmdb' && !db.settings.tmdbKey.trim()) || (ui.src === 'rawg' && !db.settings.rawgKey.trim());
+  const keyMsg = ui.src === 'rawg' ? `<div class="panel"><b>Falta a chave do RAWG</b><p class="note">A busca de jogos usa o RAWG, que pede uma chave gratuita. Pegue em <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">rawg.io/apidocs</a> e cole em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`
+    : `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">A busca de filmes e séries usa o TMDB, que pede uma chave gratuita. Cole a sua em Ajustes. Anime funciona sem chave.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
   const res = ui.searching ? '<p class="note">Buscando…</p>'
     : ui.results.length ? ui.results.map((r,i)=>`<button class="res" data-pick="${i}"><span class="poster">${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy">`:`<span class="ph" style="--h:${hash(r.title)%360};font-size:10px">${esc(r.title)}</span>`}</span>
         <span><b>${esc(r.title)}</b><br><span class="note">${esc([r.kind, r.year, r.extra].filter(Boolean).join(' · '))}</span>${db.items.some(it=>it.source===r.source&&it.sourceId===r.sourceId)?'<br><span class="note c-assistindo">Já está na lista</span>':''}</span></button>`).join('')
     : ui.lastQ ? '<p class="note">Nada encontrado. Tente o nome em inglês ou o original, ou use o cadastro manual.</p>' : '';
   return `<div class="seg">${seg}</div>${shareBanner}
-    ${noKey ? `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">A busca de filmes e séries usa o TMDB, que pede uma chave gratuita. Cole a sua em Ajustes. Anime funciona sem chave.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>` : ''}
-    <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
+    ${noKey ? keyMsg : ''}
+    <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':ui.src==='rawg'?'Nome do jogo':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
     <div id="results">${res}</div>
-    ${!ui.lastQ && !ui.share ? `<p class="note" style="margin-top:24px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
+    ${ui.src === 'rawg' ? '<p class="note" style="margin-top:14px">Dados de jogos: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a></p>' : ''}
+    ${!ui.lastQ && !ui.share && ui.src !== 'rawg' ? `<p class="note" style="margin-top:24px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
 }
 function vSettings(){
   const s = db.settings;
@@ -537,6 +558,10 @@ function vSettings(){
     <p class="note">Gratuita para uso pessoal. Crie a conta e gere a chave em <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>. Serve tanto a "Chave da API" curta quanto o "Token de leitura" longo.</p>
     <p><input class="inp" id="tk" value="${esc(s.tmdbKey)}" placeholder="Cole a chave aqui" autocomplete="off" spellcheck="false"></p>
     <p><button class="btn sec" id="tkSave">Salvar chave</button></p></div>
+  <div class="panel"><b>Chave do RAWG (jogos)</b>
+    <p class="note">Gratuita para uso pessoal. Crie a conta e copie a chave em <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">rawg.io/apidocs</a>.</p>
+    <p><input class="inp" id="rk" value="${esc(s.rawgKey)}" placeholder="Cole a chave aqui" autocomplete="off" spellcheck="false"></p>
+    <p><button class="btn sec" id="rkSave">Salvar chave</button></p></div>
   <div class="panel"><b>Backup</b>
     <p class="note">A lista fica guardada só neste celular. Exporte de vez em quando e guarde o arquivo no Drive. Último backup: ${esc(lb)}.</p>
     <p style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="exp">Exportar</button><button class="btn sec" id="imp">Importar</button></p></div>
@@ -545,9 +570,12 @@ function vSettings(){
     <p><button class="btn sec" id="refresh">Atualizar agora</button></p></div>
   <div class="panel"><b>Plataformas</b>
     <p class="note">Uma por linha. Aparecem na hora de cadastrar.</p>
+    <p class="note" style="margin-top:10px"><b>Filmes, séries e animes</b></p>
     <p><textarea id="pl">${esc(s.platforms.join('\n'))}</textarea></p>
+    <p class="note" style="margin-top:10px"><b>Jogos</b></p>
+    <p><textarea id="gpl">${esc((s.gamePlatforms||DEF_GPLAT).join('\n'))}</textarea></p>
     <p><button class="btn sec" id="plSave">Salvar plataformas</button></p></div>
-  <p class="note">Dados de filmes e séries: TMDB. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de anime: AniList.</p>`;
+  <p class="note">Dados de filmes e séries: TMDB. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de anime: AniList. Dados de jogos: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a>.</p>`;
 }
 
 /* ---------- importação da Netflix ---------- */
@@ -729,8 +757,14 @@ function openEditor(it, isNew){
 function closeSheet(){ $('#sheet').classList.remove('open'); document.body.style.overflow = ''; draft = null; }
 function renderSheet(){
   const d = draft;
-  const plats = db.settings.platforms.slice();
+  const g = isGame(d);
+  const plats = (g ? (db.settings.gamePlatforms||DEF_GPLAT) : db.settings.platforms).slice();
   if(d.platform && !plats.includes(d.platform)) plats.unshift(d.platform);
+  const gameProg = g && d.track ? `<div class="season" style="grid-template-columns:minmax(0,1fr) auto">
+      <span><b>Horas jogadas</b></span>
+      <div class="step"><button data-hm="1" aria-label="Menos 1 hora">−</button><span>${+d.hours||0}h</span><button data-hp="1" aria-label="Mais 1 hora">+</button></div>
+      <span><b>Progresso</b><br><span class="note" style="font-size:12px">Porcentagem do jogo, se o jogo mostrar</span></span>
+      <div style="display:flex;align-items:center;gap:6px"><input class="inp num" id="ePct" inputmode="numeric" value="${+d.pct||''}" placeholder="0" aria-label="Porcentagem concluída" style="width:70px">%</div></div>` : '';
   const totalEps = (d.seasons||[]).reduce((a,s)=>a+(+s.eps||0),0);
   const info = d.seasons && d.seasons.length ? `${d.seasons.length} ${d.seasons.length===1?'temporada':'temporadas'}${totalEps?` · ${totalEps} episódios`:''}` : '';
   const seasons = d.track ? `${(d.seasons||[]).map((s,i)=>`<div class="season">
@@ -745,15 +779,17 @@ function renderSheet(){
       <select id="eType" aria-label="Tipo">${TYPES.map(([k,n])=>`<option value="${k}" ${d.type===k?'selected':''}>${n}</option>`).join('')}</select>
       <span class="note">${esc([d.year, info].filter(Boolean).join(' · '))}</span><span class="note" style="font-size:12px">Toque na capa para trocar por uma foto.</span></div></div>
   <span class="lbl">Status</span>
-  <div class="chips" style="flex-wrap:wrap">${STATUS.map(([k,n])=>`<button class="chip ${d.status===k?'on':''}" data-st="${k}"><span class="dot b-${k}"></span>${n}</button>`).join('')}</div>
+  <div class="chips" style="flex-wrap:wrap">${statusList(g).map(([k,n])=>`<button class="chip ${d.status===k?'on':''}" data-st="${k}"><span class="dot b-${k}"></span>${n}</button>`).join('')}</div>
   <span class="lbl">Plataforma</span>
   <select id="ePlat" aria-label="Plataforma"><option value="">Sem plataforma</option>${plats.map(p=>`<option ${d.platform===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
-  ${d._prov && d._prov.length ? `<div class="prov"><span class="note">Disponível no Brasil:</span>${d._prov.map(p=>`<button class="chip" data-prov="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
+  ${d._prov && d._prov.length ? `<div class="prov"><span class="note">${g ? 'Disponível em:' : 'Disponível no Brasil:'}</span>${d._prov.map(p=>`<button class="chip" data-prov="${esc(p)}">${esc(p)}</button>`).join('')}</div>` : ''}
   <span class="lbl">Nota</span>
   <div class="stars">${[1,2,3,4,5].map(n=>`<button data-star="${n}" class="${(d.rating||0)>=n?'on':''}" aria-label="${n} estrelas">★</button>`).join('')}</div>
-  ${d.type !== 'filme' ? `<div class="tog"><span><b>Acompanhar episódios</b><br><span class="note">Mostra temporada e episódio e libera o botão +1</span></span><button class="sw ${d.track?'on':''}" id="eTrack" aria-label="Acompanhar episódios" aria-pressed="${!!d.track}"></button></div>${seasons}` : ''}
+  ${g ? `<div class="tog"><span><b>Acompanhar progresso</b><br><span class="note">Horas jogadas e porcentagem${d._avg ? `. Média para zerar: ${d._avg}h` : ''}</span></span><button class="sw ${d.track?'on':''}" id="eTrack" aria-label="Acompanhar progresso" aria-pressed="${!!d.track}"></button></div>${gameProg}` : ''}
+  ${d.type !== 'filme' && !g ? `<div class="tog"><span><b>Acompanhar episódios</b><br><span class="note">Mostra temporada e episódio e libera o botão +1</span></span><button class="sw ${d.track?'on':''}" id="eTrack" aria-label="Acompanhar episódios" aria-pressed="${!!d.track}"></button></div>${seasons}` : ''}
   <span class="lbl">Anotação</span>
-  <textarea id="eNote" placeholder="Onde parei, quem indicou, o que achei..." aria-label="Anotação">${esc(d.note)}</textarea>
+  <textarea id="eNote" placeholder="${g ? 'Onde parei, chefe em que travei, o que achei...' : 'Onde parei, quem indicou, o que achei...'}" aria-label="Anotação">${esc(d.note)}</textarea>
+  ${d.source === 'rawg' ? '<p class="note" style="font-size:12px">Dados do jogo: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a></p>' : ''}
   <div class="acts">${draftNew ? '' : `<button class="btn danger" id="del">${delArm ? 'Toque de novo para excluir' : 'Excluir'}</button>`}<button class="btn" id="saveIt">Salvar</button></div>`;
 }
 function syncDraft(){
@@ -763,6 +799,7 @@ function syncDraft(){
   if(g('eType')) draft.type = g('eType').value;
   if(g('ePlat')) draft.platform = g('ePlat').value;
   if(g('eNote')) draft.note = g('eNote').value;
+  if(g('ePct')){ const v = parseInt(g('ePct').value,10); draft.pct = isNaN(v) ? 0 : Math.max(0, Math.min(100, v)); }
   document.querySelectorAll('[data-sl]').forEach(el => draft.seasons[+el.dataset.sl].label = el.value);
   document.querySelectorAll('[data-se]').forEach(el => { const v = parseInt(el.value,10); draft.seasons[+el.dataset.se].eps = isNaN(v) ? 0 : Math.max(0,v); });
 }
@@ -772,6 +809,7 @@ function saveDraft(){
   d.title = d.title.trim();
   if(!d.title){ toast('Coloque um título'); return; }
   if(d.type === 'filme') d.track = false;
+  if(d.status === 'platinado' && d.type !== 'jogo') d.status = 'concluido';
   Object.keys(d).forEach(k => { if(k[0] === '_') delete d[k]; });
   d.updatedAt = Date.now();
   if(draftNew){ d.addedAt = d.updatedAt; db.items.unshift(d); }
@@ -817,7 +855,16 @@ const FMT = {TV:'Série de TV', TV_SHORT:'Curta', ONA:'Web', MOVIE:'Filme', OVA:
 async function search(q){
   ui.lastQ = q; ui.searching = true; ui.results = []; render();
   try{
-    if(ui.src === 'tmdb'){
+    if(ui.src === 'rawg'){
+      const k = db.settings.rawgKey.trim();
+      const u = new URL('https://api.rawg.io/api/games'); u.searchParams.set('key', k); u.searchParams.set('search', q); u.searchParams.set('page_size', '20');
+      const res = await fetch(u);
+      if(res.status === 401 || res.status === 403) throw new Error('Chave do RAWG inválida');
+      if(!res.ok) throw new Error('RAWG respondeu ' + res.status);
+      const d = await res.json();
+      ui.results = (d.results||[]).map(g => ({source:'rawg', sourceId:String(g.id), g, title:g.name, year:(g.released||'').slice(0,4), kind:'Jogo',
+        extra: (g.platforms||[]).map(x=>x.platform && x.platform.name).filter(Boolean).slice(0,3).join(', '), poster: rawgImg(g.background_image)}));
+    } else if(ui.src === 'tmdb'){
       const d = await tmdb('/search/multi', {query:q, include_adult:'false'});
       ui.results = (d.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv').slice(0,20).map(r=>({
         source:'tmdb', sourceId:r.media_type+'/'+r.id, mt:r.media_type, id:r.id,
@@ -831,6 +878,12 @@ async function search(q){
     }
   }catch(e){ toast(e.message); }
   ui.searching = false; render();
+}
+const rawgImg = u => u ? u.replace('/media/games/','/media/crop/600/400/games/').replace('/media/screenshots/','/media/crop/600/400/screenshots/') : '';
+function fromRawg(r){
+  const g = r.g;
+  const prov = [...new Set((g.platforms||[]).map(x => x.platform && (RAWG_MAP[x.platform.name] || x.platform.name)).filter(Boolean))];
+  return newItem({type:'jogo', title:g.name, year:(g.released||'').slice(0,4), poster:rawgImg(g.background_image), source:'rawg', sourceId:String(g.id), track:false, hours:0, pct:0, _prov:prov, _avg:g.playtime||0});
 }
 function normProv(list){ return [...new Set((list||[]).map(p=>PROV_MAP[p.provider_name]||p.provider_name))]; }
 const tvSeasons = d => (d.seasons||[]).filter(s=>s.season_number>0).map(s=>({label:s.name||('Temporada '+s.season_number), eps:s.episode_count||0, watched:0, n:s.season_number}));
@@ -900,7 +953,7 @@ function resizeImage(file){
   });
 }
 function exportJson(){
-  const blob = new Blob([JSON.stringify({app:'minha-lista', version:2, exportedAt:new Date().toISOString(), items:db.items, settings:{platforms:db.settings.platforms, skin:db.settings.skin}}, null, 1)], {type:'application/json'});
+  const blob = new Blob([JSON.stringify({app:'minha-lista', version:2, exportedAt:new Date().toISOString(), items:db.items, settings:{platforms:db.settings.platforms, gamePlatforms:db.settings.gamePlatforms, skin:db.settings.skin}}, null, 1)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `minha-lista-${new Date().toISOString().slice(0,10)}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
   db.settings.lastBackup = Date.now(); save(); render();
@@ -940,15 +993,16 @@ $('#main').addEventListener('click', async e => {
     const dup = db.items.find(it=>it.source===r.source && it.sourceId===r.sourceId);
     if(dup){ openEditor(dup, false); return; }
     t.disabled = true;
-    try{ openEditor(r.source==='tmdb' ? await fromTmdb(r) : await fromAnilist(r), true); }catch(err){ toast(err.message); }
+    try{ openEditor(r.source==='tmdb' ? await fromTmdb(r) : r.source==='rawg' ? fromRawg(r) : await fromAnilist(r), true); }catch(err){ toast(err.message); }
     t.disabled = false;
   }
   else if(t.id === 'manualGo') openEditor(newItem({}), true);
   else if(t.id === 'csvGo') $('#csvPick').click();
   else if(t.id === 'impCancel'){ ui.imp = null; render(); }
   else if(t.id === 'impRun') runImport();
+  else if(t.id === 'rkSave'){ db.settings.rawgKey = $('#rk').value.trim(); save(); toast('Chave salva'); render(); }
   else if(t.id === 'tkSave'){ db.settings.tmdbKey = $('#tk').value.trim(); save(); toast('Chave salva'); render(); }
-  else if(t.id === 'plSave'){ db.settings.platforms = [...new Set($('#pl').value.split('\n').map(s=>s.trim()).filter(Boolean))]; save(); toast('Plataformas salvas'); render(); }
+  else if(t.id === 'plSave'){ db.settings.platforms = [...new Set($('#pl').value.split('\n').map(s=>s.trim()).filter(Boolean))]; db.settings.gamePlatforms = [...new Set($('#gpl').value.split('\n').map(s=>s.trim()).filter(Boolean))]; save(); toast('Plataformas salvas'); render(); }
   else if(t.id === 'exp') exportJson();
   else if(t.id === 'imp') $('#jsonPick').click();
   else if(t.id === 'refresh'){ t.disabled = true; t.textContent = 'Atualizando…'; await refreshAll(true); }
@@ -973,9 +1027,11 @@ $('#sheet').addEventListener('click', e => {
   }
   if(t.id === 'pickImg'){ $('#imgPick').click(); return; }
   if(ds.st) d.status = ds.st;
-  else if(ds.prov){ d.platform = ds.prov; if(!db.settings.platforms.includes(ds.prov)){ db.settings.platforms.push(ds.prov); save(); } }
+  else if(ds.prov){ d.platform = ds.prov; const key = isGame(d) ? 'gamePlatforms' : 'platforms'; if(!db.settings[key]) db.settings[key] = DEF_GPLAT.slice(); if(!db.settings[key].includes(ds.prov)){ db.settings[key].push(ds.prov); save(); } }
   else if(ds.star){ const n = +ds.star; d.rating = d.rating === n ? 0 : n; }
-  else if(t.id === 'eTrack'){ d.track = !d.track; if(d.track && !d.seasons.length) d.seasons.push({label:'Temporada 1', eps:0, watched:0}); }
+  else if(t.id === 'eTrack'){ d.track = !d.track; if(d.track && !isGame(d) && !d.seasons.length) d.seasons.push({label:'Temporada 1', eps:0, watched:0}); }
+  else if(ds.hp){ d.hours = (+d.hours||0) + 1; if(d.status==='quero') d.status='assistindo'; }
+  else if(ds.hm){ d.hours = Math.max(0, (+d.hours||0) - 1); }
   else if(t.id === 'addSeason') d.seasons.push({label:'Temporada ' + (d.seasons.length+1), eps:0, watched:0});
   else if(ds.sp){ const s = d.seasons[+ds.sp]; if(!(+s.eps) || s.watched < s.eps) s.watched = (+s.watched||0)+1; if(d.status==='quero') d.status='assistindo'; }
   else if(ds.sm){ const s = d.seasons[+ds.sm]; s.watched = Math.max(0,(+s.watched||0)-1); }
@@ -984,6 +1040,7 @@ $('#sheet').addEventListener('click', e => {
   else return;
   const y = $('#sheet').scrollTop; renderSheet(); $('#sheet').scrollTop = y;
 });
+$('#sheet').addEventListener('change', e => { if(e.target.id === 'eType' && draft){ syncDraft(); if(draft.status === 'platinado' && draft.type !== 'jogo') draft.status = 'concluido'; renderSheet(); } });
 $('#imgPick').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if(!f || !draft) return;
   syncDraft();
