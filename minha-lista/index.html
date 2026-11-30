@@ -193,23 +193,26 @@ nav button.on{color:var(--navOn)}
 nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;width:42px;height:32px;padding:4px 9px}
 [data-skin=manga] nav button.add svg{border-radius:0}
 
-.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--s1);border-radius:var(--rs);padding:4px;gap:4px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
-.seg button{height:42px;border:0;border-radius:calc(var(--rs) - 3px);background:none;font-size:13px;color:var(--mut);padding:0 2px}
+.seg{margin-bottom:16px !important;display:grid;grid-template-columns:minmax(0,1.3fr) repeat(3,minmax(0,1fr));background:var(--s1);border-radius:var(--rs);padding:4px;gap:4px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
+.seg button{height:42px;border:0;border-radius:calc(var(--rs) - 3px);background:none;font-size:13px;color:var(--mut);padding:0 8px;white-space:nowrap}
 .seg button.on{background:var(--chipOn);color:var(--chipOnInk);font-weight:700}
-.sform{display:flex;gap:8px}
+.sform{display:flex;gap:10px;margin-bottom:4px}
 .btn{height:44px;padding:0 16px;border-radius:var(--rs);border:var(--bw) solid var(--bc);background:var(--acc);color:var(--accInk);font-weight:700;flex:none;box-shadow:var(--btnShadow)}
 .btn.sec{background:var(--s2);color:var(--ink);box-shadow:none}
 [data-skin=locadora] .btn.sec{background:#14141a;color:#fff}
 .btn.danger{background:none;color:#ff6b6b;border:1px solid #ff6b6b;box-shadow:none}
 [data-skin=manga] .btn.danger{color:#d4002a;border-color:#d4002a}
 .btn.wide{width:100%}
-.btn:disabled{opacity:.5}
+.btn:disabled{opacity:1;background:var(--s2);color:var(--mut);box-shadow:none;border-color:transparent}
+[data-skin=locadora] .btn:disabled{background:#3a5cd8;color:#c9d3ff}
+[data-skin=manga] .btn:disabled{background:#ece7d9;color:#8a857a;border-color:#8a857a}
+.count:empty{display:none}
 .res{display:flex;gap:12px;align-items:center;width:100%;background:var(--s1);color:var(--ink);border:var(--bw) solid var(--bc);border-radius:var(--r);padding:8px;margin-top:8px;text-align:left}
 .res .poster{width:52px;flex:none}
 .note{color:var(--mut);font-size:14px}
 .note a,.panel a{color:inherit;text-decoration:underline}
-.panel{background:var(--s1);border-radius:var(--r);padding:14px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
-[data-skin=locadora] .panel{background:#fff;color:#14141a;box-shadow:var(--shadow)}
+.panel{background:var(--s1);border-radius:var(--r);padding:16px;margin-bottom:18px;border:var(--bw) solid var(--bc)}
+[data-skin=locadora] .panel{background:#fff;color:#14141a;box-shadow:var(--shadow);margin-bottom:24px}
 [data-skin=locadora] .panel .note{color:#555}
 .panel>b:first-child{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--tt);font-size:17px}
 .panel p{margin:6px 0 0}
@@ -522,7 +525,7 @@ function vAdd(){
     ${noKey ? `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">A busca de filmes e séries usa o TMDB, que pede uma chave gratuita. Cole a sua em Ajustes. Anime funciona sem chave.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>` : ''}
     <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
     <div id="results">${res}</div>
-    ${!ui.lastQ && !ui.share ? `<p class="note" style="margin-top:16px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
+    ${!ui.lastQ && !ui.share ? `<p class="note" style="margin-top:24px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
 }
 function vSettings(){
   const s = db.settings;
