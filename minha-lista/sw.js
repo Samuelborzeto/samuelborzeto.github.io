@@ -1,5 +1,6 @@
-const V = 'minha-lista-v1';
+const V = 'minha-lista-v2';
 const IMG = 'minha-lista-capas';
+const FONTS = 'minha-lista-fontes';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,8 +9,16 @@ self.addEventListener('install', e => {
 
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== V && k !== IMG).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => ![V, IMG, FONTS].includes(k)).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
+});
+
+const cacheFirst = (name, req) => caches.open(name).then(async c => {
+  const hit = await c.match(req);
+  if (hit) return hit;
+  const res = await fetch(req);
+  if (res.ok || res.type === 'opaque') c.put(req, res.clone());
+  return res;
 });
 
 self.addEventListener('fetch', e => {
@@ -17,24 +26,23 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  // Capas: guarda no aparelho para abrir rápido e funcionar sem internet
+  // Fontes dos temas: guarda no aparelho para os 3 temas abrirem sem internet
+  if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(cacheFirst(FONTS, req).catch(() => fetch(req)));
+    return;
+  }
+
+  // Capas
   if (req.destination === 'image' && url.origin !== location.origin) {
-    e.respondWith(caches.open(IMG).then(async c => {
-      const hit = await c.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      c.put(req, res.clone());
-      return res;
-    }).catch(() => fetch(req)));
+    e.respondWith(cacheFirst(IMG, req).catch(() => fetch(req)));
     return;
   }
 
   // Arquivos do próprio app: tenta a versão nova, cai no cache sem internet
   if (url.origin === location.origin) {
     e.respondWith(fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(V).then(c => c.put(req, copy));
+      if (!url.search) { const copy = res.clone(); caches.open(V).then(c => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
   }
 });
