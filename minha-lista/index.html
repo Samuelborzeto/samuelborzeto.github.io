@@ -62,7 +62,7 @@ header{position:sticky;top:0;z-index:5;background:var(--hdrBg);color:var(--hdrIn
 [data-skin=cinema] header{backdrop-filter:blur(12px)}
 [data-skin=manga] header{border-bottom:4px solid #111}
 .hrow{display:flex;align-items:center;gap:10px}
-h1{font-size:26px;line-height:1;margin:0;flex:1}
+h1{font-size:26px;line-height:1.1;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-skin=cinema] h1{font-size:22px}
 .count{font-size:12px;font-weight:800;padding:5px 9px;border-radius:6px;white-space:nowrap}
 [data-skin=cinema] .count{color:var(--mut);font-weight:600;padding:0}
@@ -318,6 +318,8 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 [data-skin=locadora] .panel .note{color:#555}
 .panel>b:first-child{font-family:var(--fh);font-weight:var(--hw);text-transform:var(--tt);font-size:17px}
 .panel p{margin:6px 0 0}
+.banner.bk{display:flex;align-items:center;gap:12px;margin-top:16px;background:var(--s1);color:var(--ink);font-weight:500;font-size:14px}
+.banner.bk .btn{flex:none}
 .banner{background:var(--acc);color:var(--accInk);border-radius:var(--r);padding:12px 14px;margin-bottom:12px;font-weight:600;border:var(--bw) solid var(--bc)}
 
 /* seletor de tema */
@@ -360,6 +362,21 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 .prov{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 .prov .chip{height:34px;font-size:13px}
 
+/* detalhes e sorteio */
+.itop,.dres{display:flex;gap:14px;max-width:720px}
+.itop .poster,.dres .poster{width:120px;flex:none;box-shadow:var(--shadow)}
+.itop .f,.dres .f{flex:1;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.itop h3,.dres h3{margin:0;font-size:22px;line-height:1.1}
+[data-skin=pixel] .itop h3,[data-skin=pixel] .dres h3{font-size:13px;line-height:1.5}
+.dres{margin-top:18px;background:var(--s1);border-radius:var(--r);padding:12px;border:var(--bw) solid var(--bc)}
+.dres .btn{width:100%}
+.iprog{margin-top:16px}
+.iact{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 4px}
+.iact .btn{flex:1 1 auto;display:inline-grid;place-items:center;text-decoration:none}
+.ov{white-space:pre-line;margin:0;line-height:1.55}
+#info .pill{font-size:13px}
+#info .prov{margin-top:14px}
+
 /* importação */
 .imp{display:flex;gap:10px;align-items:center;width:100%;background:var(--s1);color:var(--ink);border:var(--bw) solid var(--bc);border-radius:var(--rs);padding:10px;margin-top:6px;text-align:left}
 .imp .ck{width:24px;height:24px;flex:none;border-radius:6px;border:2px solid var(--mut);display:grid;place-items:center;font-weight:900;font-size:14px}
@@ -370,14 +387,18 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 
 .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--toastBg);color:var(--toastInk);padding:11px 16px;border-radius:var(--rs);font-size:14px;font-weight:700;z-index:30;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center}
 .toast.show{opacity:1}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:4px}
+.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:800;text-decoration:underline;padding:8px 6px;margin:-8px 0 -8px 6px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.etop .poster{width:150px}.hero-c .poster{width:170px}}
+@media(max-width:400px){.count{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div class="hrow"><h1 class="hf" id="brand">Minha Lista</h1><span class="count" id="count"></span>
+    <button class="ibtn" id="diceBtn" aria-label="O que eu vejo hoje?"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></button>
     <button class="ibtn" id="skinBtn" aria-label="Trocar tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="11" cy="7" r="1.2"/><circle cx="15.5" cy="8" r="1.2"/></svg></button></div>
   <input class="search" id="q" type="search" placeholder="Filtrar minha lista" autocomplete="off">
 </header>
@@ -392,6 +413,7 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="sheet" id="info"></div>
 <input type="file" id="imgPick" accept="image/*" hidden>
 <input type="file" id="jsonPick" accept="application/json,.json" hidden>
 <input type="file" id="csvPick" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden>
@@ -432,23 +454,50 @@ const blank = () => ({items:[], settings:{tmdbKey:'', rawgKey:'', platforms:DEF_
 function load(){
   try{
     const d = JSON.parse(localStorage.getItem(KEY));
-    if(d && Array.isArray(d.items)) return {items:d.items, settings:Object.assign(blank().settings, d.settings)};
+    if(d && Array.isArray(d.items)) return {items:d.items, settings:Object.assign(blank().settings, d.settings), savedAt:d.savedAt||0};
   }catch(e){}
   return blank();
 }
 let db = load();
 let persistAsked = false;
+/* armazenamento principal: IndexedDB (sem o limite de ~5 MB); o localStorage fica como cópia reserva */
+const IDB = {
+  h: null,
+  open(){ return this.h || (this.h = new Promise((ok, no) => { const q = indexedDB.open('minha-lista', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); })); },
+  async get(k){ const d = await this.open(); return new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); },
+  async set(k, v){ const d = await this.open(); return new Promise((ok, no) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+};
+let saveTimer = null;
 function save(){
-  try{ localStorage.setItem(KEY, JSON.stringify(db)); }catch(e){ toast('Não consegui salvar: armazenamento cheio'); }
+  db.savedAt = Date.now();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const json = JSON.stringify(db);
+    IDB.set('db', JSON.parse(json)).catch(() => toast('Não consegui salvar no aparelho'));
+    try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); else localStorage.removeItem(KEY); }catch(e){}
+  }, 120);
   if(!persistAsked && navigator.storage && navigator.storage.persist){ persistAsked = true; navigator.storage.persist().catch(()=>{}); }
 }
+window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); const json = JSON.stringify(db); IDB.set('db', JSON.parse(json)).catch(()=>{}); try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); }catch(e){} } });
 
 const ui = {view: db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', sort:'recente', q:'', src:'tmdb', results:[], searching:false, lastQ:'', share:null, imp:null};
 let draft = null, draftNew = false, delArm = false, installEvt = null;
 const S = () => SKINS[db.settings.skin] || SKINS.cinema;
 
 let tt;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 2600); }
+let undoFn = null;
+function toast(msg, undo){
+  const t = $('#toast');
+  undoFn = undo || null;
+  t.innerHTML = esc(msg) + (undo ? ' <button id="undoBtn" type="button">Desfazer</button>' : '');
+  t.classList.toggle('act', !!undo);
+  t.classList.add('show'); clearTimeout(tt);
+  tt = setTimeout(()=>{ t.classList.remove('show','act'); undoFn = null; }, undo ? 5000 : 2600);
+}
+function snapshot(it){
+  const snap = JSON.stringify(it);
+  return () => { const i = db.items.findIndex(x => x.id === it.id); const back = JSON.parse(snap); if(i >= 0) db.items[i] = back; else db.items.push(back); save(); render(); if(ui.infoId) renderInfo(); toast('Desfeito'); };
+}
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const hash = s => { let h = 0; for(const c of String(s||'')) h = (h*31 + c.charCodeAt(0)) >>> 0; return h; };
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
@@ -493,10 +542,11 @@ function meta(it){ return [TNAME[it.type], it.platform, it.year].filter(Boolean)
 
 function plusOne(it){
   const p = prog(it); if(!p) return;
+  const undo = snapshot(it);
   if(p.game){
     it.hours = (+it.hours||0) + 1;
     if(it.status === 'quero' || it.status === 'pausado') it.status = 'assistindo';
-    it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: ${prog(it).label}`); return;
+    it.updatedAt = Date.now(); save(); render(); if(ui.infoId) renderInfo(); toast(`${it.title}: ${prog(it).label}`, undo); return;
   }
   const s = it.seasons[p.cur];
   if(+s.eps && (+s.watched||0) >= +s.eps){ toast('Tudo assistido'); return; }
@@ -504,11 +554,11 @@ function plusOne(it){
   if(it.status === 'quero' || it.status === 'pausado') it.status = 'assistindo';
   it.updatedAt = Date.now();
   const np = prog(it);
-  if(np.done){ it.status = 'concluido'; toast(`${it.title}: concluído`); }
-  else toast(`${it.title}: ${np.label}`);
-  save(); render();
+  if(np.done){ it.status = 'concluido'; toast(`${it.title}: concluído`, undo); }
+  else toast(`${it.title}: ${np.label}`, undo);
+  save(); render(); if(ui.infoId) renderInfo();
 }
-function markDone(it){ it.status = 'concluido'; it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: ${isGame(it) ? 'zerado' : 'concluído'}`); }
+function markDone(it){ const undo = snapshot(it); it.status = 'concluido'; it.updatedAt = Date.now(); save(); render(); if(ui.infoId) renderInfo(); toast(`${it.title}: ${isGame(it) ? 'zerado' : 'concluído'}`, undo); }
 
 /* ---------- telas ---------- */
 function render(){
@@ -578,12 +628,18 @@ function spine(it){
     <span class="pg" style="color:${fg==='#fff'?'#ffd400':'#14141a'}">${esc(p ? p.label : sname(it).toUpperCase())}</span>
     ${p ? `<button class="p1b" data-plus="${esc(it.id)}" aria-label="Mais 1 em ${esc(it.title)}">${p.game ? '+1h' : '+1'}</button>` : ''}</div>`;
 }
+function backupBanner(){
+  const lb = db.settings.lastBackup || 0;
+  if(db.items.length < 5 || Date.now() - lb < 14*864e5) return '';
+  const quando = lb ? `Último backup em ${new Date(lb).toLocaleDateString('pt-BR')}.` : 'Você ainda não fez backup.';
+  return `<div class="banner bk"><span>${quando} A lista fica só neste celular.</span><button class="btn sec" id="bkNow">Fazer backup</button></div>`;
+}
 function vWatching(){
   const by = (a,b)=>(b.updatedAt||0)-(a.updatedAt||0);
   const w = db.items.filter(i => i.status === 'assistindo').sort(by);
   const pz = db.items.filter(i => i.status === 'pausado').sort(by);
   const soon = db.items.filter(i => i.status !== 'concluido' && i.status !== 'largado' && i.airing && i.airing.at > Date.now() - 864e5 && i.airing.at < Date.now() + 7*864e5).sort((a,b)=>a.airing.at-b.airing.at);
-  if(!w.length && !pz.length) return `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo" (ou "Jogando"), ou adicione um novo no botão +.</div>`;
+  if(!w.length && !pz.length) return backupBanner() + `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo" (ou "Jogando"), ou adicione um novo no botão +.${db.items.length ? '<br><br><button class="btn" data-dice="1">O que eu vejo hoje?</button>' : ''}</div>`;
   const skin = db.settings.skin;
   const [hero, ...rest] = w;
   const hk = (SKINS[skin] && SKINS[skin].hero) || skin;
@@ -591,6 +647,7 @@ function vWatching(){
   const list = arr => skin === 'locadora' ? arr.map(spine).join('') : `<div class="row-scroll">${arr.map(miniCard).join('')}</div>`;
   if(rest.length) html += `<h2 class="hf">${esc(S().more)}<small>${rest.length} em andamento</small></h2>${list(rest)}`;
   if(pz.length) html += `<h2 class="hf">${esc(S().paused)}<small>${pz.length}</small></h2>${list(pz)}`;
+  html += backupBanner();
   if(soon.length) html += `<h2 class="hf">Sai essa semana</h2>${soon.map(it=>`<div class="rowx"><button class="card poster" data-open="${esc(it.id)}">${poster(it)}</button><div class="info"><div class="t">${esc(it.title)}</div><div class="air">${esc(airTxt(it))}</div></div></div>`).join('')}`;
   return html;
 }
@@ -624,7 +681,7 @@ function vList(){
   else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = items.filter(i=>i.status===k); const gg = g.filter(isGame).length, hn = !g.length ? n : gg === g.length ? GNAME[k] : gg && GNAME[k] !== SNAME[k] ? `${SNAME[k]} / ${GNAME[k]}` : (SNAME[k] || GNAME[k]);
     return g.length ? `<h2 class="hf">${esc(hn)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
   else body = block(items);
-  return `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
+  return backupBanner() + `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
     <div class="frow">
       <select id="ft" aria-label="Tipo"><option value="todos">Tipo</option>${TYPES.map(([k,n])=>`<option value="${k}" ${ui.type===k?'selected':''}>${n}s</option>`).join('')}</select>
       <select id="fp" aria-label="Plataforma"><option value="">Plataforma</option>${plats.map(p=>`<option ${ui.plat===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
@@ -665,7 +722,7 @@ function vSettings(){
     <p><input class="inp" id="tk" value="${esc(s.tmdbKey)}" placeholder="Cole a chave aqui" autocomplete="off" spellcheck="false"></p>
     <p><button class="btn sec" id="tkSave">Salvar chave</button></p></div>
   <div class="panel"><b>Backup</b>
-    <p class="note">A lista fica guardada só neste celular. Exporte de vez em quando e guarde o arquivo no Drive. Último backup: ${esc(lb)}.</p>
+    <p class="note">A lista fica guardada só neste celular. O Exportar abre o Compartilhar do Android: escolha Drive para guardar a cópia. Último backup: ${esc(lb)}.</p>
     <p style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="exp">Exportar</button><button class="btn sec" id="imp">Importar</button></p></div>
   <div class="panel"><b>Atualizar dados</b>
     <p class="note">Busca episódios novos e datas de lançamento dos títulos em andamento. Também roda sozinho quando você abre o app (no máximo a cada 6 horas).</p>
@@ -845,6 +902,124 @@ function handleShare(){
   else { ui.lastQ = ''; render(); toast('Não achei o nome no que foi compartilhado. Digite a busca.'); }
   return true;
 }
+
+/* ---------- detalhes do título ---------- */
+function openInfo(it){
+  ui.infoId = it.id; ui.dice = null;
+  renderInfo(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
+  if(!it.detailAt && ['tmdb','anilist'].includes(it.source)){
+    fetchDetails(it).then(() => { if(ui.infoId === it.id) renderInfo(); }).catch(() => { if(ui.infoId === it.id){ ui.infoErr = true; renderInfo(); } });
+  }
+}
+function closeInfo(){ ui.infoId = null; ui.dice = null; ui.infoErr = false; $('#info').classList.remove('open'); if(!draft) document.body.style.overflow = ''; }
+async function fetchDetails(it){
+  if(it.source === 'tmdb'){
+    const d = await tmdb('/' + it.sourceId, {append_to_response:'videos', include_video_language:'pt,en,null'});
+    let ov = d.overview || '';
+    if(!ov){ try{ ov = (await tmdb('/' + it.sourceId, {language:'en-US'})).overview || ''; }catch(e){} }
+    const vids = ((d.videos && d.videos.results) || []).filter(v => v.site === 'YouTube' && /Trailer|Teaser/.test(v.type));
+    const v = vids.find(v => v.iso_639_1 === 'pt') || vids[0];
+    Object.assign(it, {overview: ov, genres: (d.genres||[]).map(g=>g.name), runtime: d.runtime || (d.episode_run_time||[])[0] || 0, trailer: v ? 'https://www.youtube.com/watch?v=' + v.key : ''});
+  } else if(it.source === 'anilist'){
+    const d = await anilist('query($id:Int){Media(id:$id){description(asHtml:false) genres duration trailer{id site}}}', {id: +it.sourceId});
+    const m = d.Media || {};
+    Object.assign(it, {overview: String(m.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\n{3,}/g,'\n\n').trim(), genres: m.genres || [], runtime: m.duration || 0,
+      trailer: m.trailer && m.trailer.site === 'youtube' ? 'https://www.youtube.com/watch?v=' + m.trailer.id : ''});
+  }
+  it.detailAt = Date.now(); save();
+}
+function fmtRun(it){
+  const m = +it.runtime || 0; if(!m) return '';
+  const t = m >= 60 ? `${Math.floor(m/60)}h${m%60 ? ' ' + (m%60) + 'min' : ''}` : `${m} min`;
+  return it.type === 'filme' ? `Duração: ${t}` : isGame(it) ? '' : `Episódios de ${t}`;
+}
+function renderInfo(){
+  const it = db.items.find(i => i.id === ui.infoId);
+  if(!it){ closeInfo(); return; }
+  const p = prog(it), a = airTxt(it), g = isGame(it);
+  const loading = !it.detailAt && ['tmdb','anilist'].includes(it.source) && !ui.infoErr;
+  const ov = it.overview ? `<p class="ov">${esc(it.overview)}</p>` : loading ? '<p class="note">Carregando sinopse…</p>' : `<p class="note">${ui.infoErr ? 'Não consegui buscar a sinopse agora.' : it.source === 'manual' ? 'Título cadastrado à mão: sem sinopse.' : 'Sem sinopse nessa base.'}</p>`;
+  const act = p && it.status !== 'concluido' && it.status !== 'platinado' ? `<button class="btn" data-plus="${esc(it.id)}">${esc(g ? S().plusG : S().plus)}</button>`
+    : it.status === 'assistindo' ? `<button class="btn" data-done="${esc(it.id)}">${esc(g ? S().doneG : S().done)}</button>`
+    : (it.status === 'quero' || it.status === 'pausado') ? `<button class="btn" data-start="${esc(it.id)}">${g ? 'Comecei a jogar' : it.status === 'pausado' ? 'Voltei a ver' : 'Comecei a ver'}</button>` : '';
+  $('#info').innerHTML = `<div class="shead"><b class="hf">Detalhes</b><button class="ibtn" data-close="1" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="itop"><span class="poster">${poster(it)}</span>
+    <div class="f"><h3 class="hf">${esc(it.title)}</h3>
+      ${it.original && it.original !== it.title ? `<span class="note">${esc(it.original)}</span>` : ''}
+      <span class="meta">${esc(meta(it))}</span>
+      <span class="pill"><span class="dot b-${esc(it.status)}"></span>${esc(sname(it))}</span>
+      ${it.rating ? `<span class="lst" style="font-size:15px">${'★'.repeat(it.rating)}</span>` : ''}</div></div>
+  ${p ? `<div class="iprog"><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div><div class="track" style="margin-top:8px"><i style="width:${Math.round((p.eps?p.spct:p.pct)*100)}%"></i></div></div>` : ''}
+  ${a ? `<p class="air">${esc(a)}</p>` : ''}
+  <div class="iact">${act}<button class="btn sec" data-edit="${esc(it.id)}">Editar</button>${it.trailer ? `<a class="btn sec" href="${esc(it.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
+  ${(it.genres||[]).length ? `<div class="prov">${it.genres.slice(0,5).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
+  <span class="lbl">Sinopse</span>${ov}
+  ${fmtRun(it) ? `<p class="note">${esc(fmtRun(it))}</p>` : ''}
+  ${it.note ? `<span class="lbl">Sua anotação</span><p class="ov">${esc(it.note)}</p>` : ''}
+  ${it.source === 'tmdb' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: TMDB</p>' : it.source === 'anilist' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: AniList (sinopse em inglês)</p>' : ''}`;
+}
+
+/* ---------- o que eu vejo hoje? ---------- */
+const DICE_TIME = [['qualquer','Qualquer tempo'],['30','30 min'],['60','1 hora'],['120','2h ou mais']];
+function openDice(){
+  ui.infoId = null; ui.dice = {time:'qualquer', type:'todos', result:null, last:null};
+  renderDice(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
+}
+function dicePool(){
+  const dz = ui.dice;
+  return db.items.filter(it => ['quero','pausado','assistindo'].includes(it.status))
+    .filter(it => dz.type === 'todos' || it.type === dz.type)
+    .filter(it => {
+      if(dz.time === '30') return it.type === 'serie' || it.type === 'anime' || isGame(it);
+      if(dz.time === '60') return it.type !== 'filme' || (+it.runtime && +it.runtime <= 75);
+      return true;
+    });
+}
+function rollDice(){
+  const pool = dicePool(); const dz = ui.dice;
+  if(!pool.length){ dz.result = null; dz.empty = true; return; }
+  dz.empty = false;
+  const opts = pool.length > 1 ? pool.filter(i => i.id !== dz.last) : pool;
+  const it = opts[Math.floor(Math.random() * opts.length)];
+  dz.result = it.id; dz.last = it.id;
+}
+function renderDice(){
+  const dz = ui.dice; const it = dz.result && db.items.find(i => i.id === dz.result);
+  const p = it && prog(it);
+  const types = [['todos','Tudo'], ...TYPES.map(([k,n]) => [k, n + 's'])];
+  $('#info').innerHTML = `<div class="shead"><b class="hf">O que eu vejo hoje?</b><button class="ibtn" data-close="1" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <span class="lbl">Quanto tempo você tem?</span>
+  <div class="chips" style="flex-wrap:wrap">${DICE_TIME.map(([k,n])=>`<button class="chip ${dz.time===k?'on':''}" data-dtime="${k}">${n}</button>`).join('')}</div>
+  <span class="lbl">O quê?</span>
+  <div class="chips" style="flex-wrap:wrap">${types.map(([k,n])=>`<button class="chip ${dz.type===k?'on':''}" data-dtype="${k}">${n}</button>`).join('')}</div>
+  <p style="margin-top:14px"><button class="btn wide" data-roll="1">${it ? 'Sortear outro' : 'Sortear'}</button></p>
+  <p class="note" style="margin-top:8px">Sorteia entre os títulos em Quero ver, Assistindo e Pausado (${dicePool().length} com esse filtro).</p>
+  ${dz.empty ? '<div class="empty"><b class="hf">Nada nesse filtro</b>Troque o tempo ou o tipo.</div>' : ''}
+  ${it ? `<div class="dres"><span class="poster">${poster(it)}</span><div class="f"><h3 class="hf">${esc(it.title)}</h3><span class="meta">${esc(meta(it))}</span>
+      <span class="pill"><span class="dot b-${esc(it.status)}"></span>${esc(sname(it))}${p ? ' · ' + esc(p.label) : ''}</span>
+      <button class="btn" data-go-it="${esc(it.id)}">${isGame(it) ? 'Vou jogar esse' : 'Vou ver esse'}</button>
+      <button class="btn sec" data-info-it="${esc(it.id)}">Ver detalhes</button></div></div>` : ''}`;
+}
+$('#info').addEventListener('click', e => {
+  const t = e.target.closest('button'); if(!t) return;
+  const ds = t.dataset, find = id => db.items.find(i => i.id === id);
+  if(ds.close){ closeInfo(); return; }
+  if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); return; }
+  if(ds.done){ const it = find(ds.done); if(it) markDone(it); return; }
+  if(ds.edit){ const it = find(ds.edit); closeInfo(); if(it) openEditor(it, false); return; }
+  if(ds.start){ const it = find(ds.start); if(!it) return; const undo = snapshot(it); it.status = 'assistindo'; it.updatedAt = Date.now(); save(); render(); renderInfo(); toast(`${it.title}: ${sname(it)}`, undo); return; }
+  if(ds.dtime){ ui.dice.time = ds.dtime; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
+  if(ds.dtype){ ui.dice.type = ds.dtype; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
+  if(ds.roll){ rollDice(); renderDice(); return; }
+  if(ds.infoIt){ const it = find(ds.infoIt); if(it) openInfo(it); return; }
+  if(ds.goIt){
+    const it = find(ds.goIt); if(!it) return;
+    const undo = snapshot(it);
+    if(it.status !== 'assistindo') it.status = 'assistindo';
+    it.updatedAt = Date.now(); save(); closeInfo(); ui.view = 'assistindo'; render(); window.scrollTo(0,0);
+    toast(`${it.title}: bom proveito`, undo); return;
+  }
+});
 
 /* ---------- editor ---------- */
 function openEditor(it, isNew){
@@ -1088,11 +1263,19 @@ function resizeImage(file){
     img.onerror = () => no(new Error('Imagem inválida')); img.src = url;
   });
 }
-function exportJson(){
-  const blob = new Blob([JSON.stringify({app:'minha-lista', version:2, exportedAt:new Date().toISOString(), items:db.items, settings:{platforms:db.settings.platforms, gamePlatforms:db.settings.gamePlatforms, skin:db.settings.skin}}, null, 1)], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `minha-lista-${new Date().toISOString().slice(0,10)}.json`;
+async function exportJson(){
+  const name = `minha-lista-${new Date().toISOString().slice(0,10)}.json`;
+  const json = JSON.stringify({app:'minha-lista', version:3, exportedAt:new Date().toISOString(), items:db.items, settings:{platforms:db.settings.platforms, gamePlatforms:db.settings.gamePlatforms, skin:db.settings.skin, listLayout:db.settings.listLayout}}, null, 1);
+  const done = () => { db.settings.lastBackup = Date.now(); save(); render(); toast('Backup feito'); };
+  let file = null;
+  try{ file = new File([json], name, {type:'application/json'}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:'Backup Minha Lista'}); done(); return; }
+    catch(e){ if(e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], {type:'application/json'})); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
-  db.settings.lastBackup = Date.now(); save(); render();
+  done();
 }
 async function importJson(file){
   try{
@@ -1108,6 +1291,7 @@ async function importJson(file){
 /* ---------- eventos ---------- */
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; ui.view = b.dataset.v; render(); window.scrollTo(0,0); });
 $('#q').addEventListener('input', e => { ui.q = e.target.value.trim(); render(); });
+$('#diceBtn').addEventListener('click', () => openDice());
 $('#skinBtn').addEventListener('click', () => { const i = SKIN_ORDER.indexOf(db.settings.skin); setSkin(SKIN_ORDER[(i+1) % SKIN_ORDER.length]); });
 
 $('#main').addEventListener('click', async e => {
@@ -1116,11 +1300,13 @@ $('#main').addEventListener('click', async e => {
   const ds = t.dataset;
   if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); }
   else if(ds.done){ const it = find(ds.done); if(it) markDone(it); }
-  else if(ds.open){ const it = find(ds.open); if(it) openEditor(it, false); }
+  else if(ds.open){ const it = find(ds.open); if(it) openInfo(it); }
+  else if(t.id === 'bkNow') exportJson();
   else if(ds.fs){ ui.status = ds.fs; render(); }
   else if(ds.src){ ui.src = ds.src; ui.results = []; ui.lastQ = ''; if(ds.src !== 'tmdb' && ds.src !== 'anilist') ui.share = null; render(); }
   else if(ds.go){ ui.view = ds.go; render(); }
   else if(ds.skin){ setSkin(ds.skin); }
+  else if(ds.dice){ openDice(); }
   else if(ds.lay){ db.settings.listLayout = ds.lay; save(); render(); }
   else if(ds.improw){ const r = ui.imp.rows[+ds.improw]; r.on = !r.on; render(); }
   else if(ds.impall){ ui.imp.rows.forEach(r => r.on = ds.impall === '1'); render(); }
@@ -1159,7 +1345,8 @@ $('#sheet').addEventListener('click', e => {
   if(t.id === 'saveIt'){ saveDraft(); return; }
   if(t.id === 'del'){
     if(!delArm){ delArm = true; renderSheet(); return; }
-    db.items = db.items.filter(i=>i.id!==d.id); save(); closeSheet(); render(); toast('Excluído'); return;
+    const gone = db.items.find(i=>i.id===d.id); const undo = gone ? snapshot(gone) : null;
+    db.items = db.items.filter(i=>i.id!==d.id); save(); closeSheet(); closeInfo(); render(); toast('Excluído', undo); return;
   }
   if(t.id === 'pickImg'){ $('#imgPick').click(); return; }
   if(ds.st) d.status = ds.st;
@@ -1189,11 +1376,20 @@ $('#csvPick').addEventListener('change', async e => {
   catch(err){ toast(err.message || 'Arquivo inválido'); }
 });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; if(ui.view==='ajustes') render(); });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && draft) closeSheet(); });
+document.addEventListener('keydown', e => { if(e.key !== 'Escape') return; if(draft) closeSheet(); else if(ui.infoId || ui.dice) closeInfo(); });
+$('#toast').addEventListener('click', e => { if(e.target.id === 'undoBtn' && undoFn){ const f = undoFn; undoFn = null; $('#toast').classList.remove('show','act'); f(); } });
 
-applySkin();
-if(!handleShare()) render();
-if(Date.now() - (db.settings.lastRefresh||0) > 6*3600e3 && db.items.length) refreshAll(false);
+(async () => {
+  try{
+    const saved = await IDB.get('db');
+    if(saved && Array.isArray(saved.items) && (saved.savedAt||0) >= (db.savedAt||0)) db = {items:saved.items, settings:Object.assign(blank().settings, saved.settings), savedAt:saved.savedAt||0};
+    else if(db.items.length) save();
+  }catch(e){}
+  ui.view = db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista';
+  applySkin();
+  if(!handleShare()) render();
+  if(Date.now() - (db.settings.lastRefresh||0) > 6*3600e3 && db.items.length) refreshAll(false);
+})();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
