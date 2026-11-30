@@ -119,6 +119,18 @@ textarea{height:90px;padding:10px 12px;resize:vertical}
 
 /* lista em linhas */
 .lrows{display:flex;flex-direction:column}
+.qn{flex:none;width:22px;text-align:center;font:400 18px/1 var(--fh);color:var(--mut)}
+.nx{align-self:flex-start;font-size:11px;font-weight:800;padding:2px 8px;border-radius:10px;background:var(--acc);color:var(--accInk);margin-top:2px}
+.qctl{display:flex;flex:none;gap:4px}
+.qctl button{width:38px;height:44px;border-radius:var(--rs);border:var(--bw) solid var(--bc);background:var(--s2);color:var(--ink);font-size:17px;font-weight:800;padding:0}
+.qctl button:disabled{opacity:.3}
+.qctl button.on{background:var(--acc);color:var(--accInk)}
+.upnext{display:flex;gap:12px;align-items:center;background:var(--s1);border-radius:var(--r);padding:10px;margin-top:8px;border:var(--bw) solid var(--bc)}
+[data-skin=locadora] .upnext{background:#fff;color:#14141a;box-shadow:var(--shadow)}
+[data-skin=locadora] .upnext .meta{color:#555}
+.upnext .poster{width:58px;flex:none}
+.upnext .info{flex:1}
+.upnext .t{font-weight:700;line-height:1.25}
 .lrow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 [data-skin=manga] .lrow{border-bottom:3px solid #111}
 .lmain{flex:1;display:flex;align-items:center;gap:12px;background:none;border:0;padding:10px 0;text-align:left;color:var(--ink)}
@@ -296,6 +308,10 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 
 .seg{margin-bottom:16px !important;display:flex;overflow-x:auto;scrollbar-width:none;background:var(--s1);border-radius:var(--rs);padding:4px;gap:4px;margin-bottom:12px;border:var(--bw) solid var(--bc)}
 .seg::-webkit-scrollbar{display:none}
+.seg{-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+h2.grp{font-size:16px;margin:20px 0 4px}
+h2.grp .more{margin-left:auto;background:none;border:0;color:var(--mut);font:600 13px var(--fb);text-transform:none;text-decoration:underline;padding:8px 0}
+[data-skin=manga] h2.grp::after{display:none}
 .seg button{flex:1 0 auto;height:42px;border:0;border-radius:calc(var(--rs) - 3px);background:none;font-size:13px;color:var(--mut);padding:0 8px;white-space:nowrap}
 .seg button.on{background:var(--chipOn);color:var(--chipOnInk);font-weight:700}
 .sform{display:flex;gap:10px;margin-bottom:4px}
@@ -376,6 +392,10 @@ nav button.add svg{background:var(--acc);color:var(--accInk);border-radius:12px;
 .ov{white-space:pre-line;margin:0;line-height:1.55}
 #info .pill{font-size:13px}
 #info .prov{margin-top:14px}
+#info .mini{width:118px}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:16px 10px;margin-top:8px}
+.excard .ct{font-size:13px}
+.simadd{width:100%;height:36px;margin-top:6px;font-size:13px;padding:0 6px}
 
 /* importação */
 .imp{display:flex;gap:10px;align-items:center;width:100%;background:var(--s1);color:var(--ink);border:var(--bw) solid var(--bc);border-radius:var(--rs);padding:10px;margin-top:6px;text-align:left}
@@ -480,7 +500,7 @@ function save(){
 }
 window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); const json = JSON.stringify(db); IDB.set('db', JSON.parse(json)).catch(()=>{}); try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); }catch(e){} } });
 
-const ui = {view: db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', sort:'recente', q:'', src:'tmdb', results:[], searching:false, lastQ:'', share:null, imp:null};
+const ui = {view: db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', sort:'recente', q:'', src:'all', results:[], searching:false, lastQ:'', share:null, imp:null};
 let draft = null, draftNew = false, delArm = false, installEvt = null;
 const S = () => SKINS[db.settings.skin] || SKINS.cinema;
 
@@ -639,6 +659,7 @@ function vWatching(){
   const w = db.items.filter(i => i.status === 'assistindo').sort(by);
   const pz = db.items.filter(i => i.status === 'pausado').sort(by);
   const soon = db.items.filter(i => i.status !== 'concluido' && i.status !== 'largado' && i.airing && i.airing.at > Date.now() - 864e5 && i.airing.at < Date.now() + 7*864e5).sort((a,b)=>a.airing.at-b.airing.at);
+  if(!w.length && !pz.length && nextUp()) { const nx = nextUp(); return `<h2 class="hf">Próximo da fila</h2><div class="upnext"><button class="card poster" data-open="${esc(nx.id)}" aria-label="Abrir ${esc(nx.title)}">${poster(nx)}</button><div class="info"><div class="t">${esc(nx.title)}</div><div class="meta">${esc(meta(nx))}</div></div><button class="btn" data-start="${esc(nx.id)}">${isGame(nx) ? 'Jogar' : 'Começar'}</button></div>` + backupBanner(); }
   if(!w.length && !pz.length) return backupBanner() + `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo" (ou "Jogando"), ou adicione um novo no botão +.${db.items.length ? '<br><br><button class="btn" data-dice="1">O que eu vejo hoje?</button>' : ''}</div>`;
   const skin = db.settings.skin;
   const [hero, ...rest] = w;
@@ -647,15 +668,36 @@ function vWatching(){
   const list = arr => skin === 'locadora' ? arr.map(spine).join('') : `<div class="row-scroll">${arr.map(miniCard).join('')}</div>`;
   if(rest.length) html += `<h2 class="hf">${esc(S().more)}<small>${rest.length} em andamento</small></h2>${list(rest)}`;
   if(pz.length) html += `<h2 class="hf">${esc(S().paused)}<small>${pz.length}</small></h2>${list(pz)}`;
+  const nx = nextUp();
+  if(nx) html += `<h2 class="hf">Próximo da fila</h2><div class="upnext"><button class="card poster" data-open="${esc(nx.id)}" aria-label="Abrir ${esc(nx.title)}">${poster(nx)}</button>
+    <div class="info"><div class="t">${esc(nx.title)}</div><div class="meta">${esc(meta(nx))}</div></div><button class="btn" data-start="${esc(nx.id)}">${isGame(nx) ? 'Jogar' : 'Começar'}</button></div>`;
   html += backupBanner();
   if(soon.length) html += `<h2 class="hf">Sai essa semana</h2>${soon.map(it=>`<div class="rowx"><button class="card poster" data-open="${esc(it.id)}">${poster(it)}</button><div class="info"><div class="t">${esc(it.title)}</div><div class="air">${esc(airTxt(it))}</div></div></div>`).join('')}`;
   return html;
 }
+function queue(){
+  return db.items.filter(i => i.status === 'quero').sort((a,b) => (a.order ?? 1e12) - (b.order ?? 1e12) || (a.addedAt||0) - (b.addedAt||0));
+}
+function normQueue(){ queue().forEach((it, i) => it.order = i); }
+function moveQueue(id, dir){
+  const q = queue(); const i = q.findIndex(x => x.id === id); const j = i + dir;
+  if(i < 0 || j < 0 || j >= q.length) return;
+  [q[i], q[j]] = [q[j], q[i]]; q.forEach((it, k) => it.order = k); save(); render();
+}
+function setNext(id){
+  const it = db.items.find(i => i.id === id); if(!it) return;
+  const on = !it.next; db.items.forEach(i => { if(i.next) i.next = false; });
+  if(on){ it.next = true; const q = queue().filter(x => x.id !== id); [it, ...q].forEach((x, k) => x.order = k); }
+  save(); render(); toast(on ? `${it.title}: próximo da fila` : 'Próximo desmarcado');
+}
+function nextUp(){ const q = queue(); return q.find(i => i.next) || q[0]; }
 function vList(){
   const plats = [...new Set(db.items.map(i=>i.platform).filter(Boolean))].sort();
   let items = db.items.filter(i => (ui.status==='todos' || i.status===ui.status) && (ui.type==='todos' || i.type===ui.type) && (!ui.plat || i.platform===ui.plat) && matchQ(i));
   const sorters = {recente:(a,b)=>(b.updatedAt||0)-(a.updatedAt||0), nome:(a,b)=>a.title.localeCompare(b.title,'pt-BR'), nota:(a,b)=>(b.rating||0)-(a.rating||0)};
   items.sort(sorters[ui.sort]);
+  const qmode = ui.status === 'quero' && ui.sort === 'recente';
+  if(qmode) items = queue().filter(i => items.includes(i));
   const chips = [['todos','Todos'], ...statusList(ui.type==='jogo')].filter(([k]) => k !== 'platinado' || ui.type==='jogo' || db.items.some(i=>i.status==='platinado')).map(([k,n]) => {
     const c = k==='todos' ? db.items.length : db.items.filter(i=>i.status===k).length;
     return `<button class="chip ${ui.status===k?'on':''}" data-fs="${k}">${n} ${c}</button>`;
@@ -664,6 +706,9 @@ function vList(){
   const cardG = it => { const p = prog(it); return `<button class="card" data-open="${esc(it.id)}">
       <span class="poster">${poster(it)}<span class="badge c-${esc(it.status)}">${esc(sname(it))}</span>${p ? `<span class="bar"><i style="width:${Math.round(p.pct*100)}%"></i></span>` : ''}</span>
       <div class="ct">${esc(it.title)}</div><div class="cm">${esc((p ? p.label+' · ' : '') + meta(it))}</div></button>`; };
+  const rowQ = (it, i, arr) => `<div class="lrow"><button class="lmain" data-open="${esc(it.id)}"><span class="qn">${i+1}</span><span class="poster">${poster(it)}</span>
+      <span class="li"><b>${esc(it.title)}</b><span class="cm">${esc(meta(it))}</span>${it.next ? '<span class="nx">Próximo</span>' : ''}</span></button>
+      <span class="qctl"><button data-qnext="${esc(it.id)}" class="${it.next?'on':''}" aria-label="Marcar como próximo">${it.next?'★':'☆'}</button><button data-qup="${esc(it.id)}" ${i===0?'disabled':''} aria-label="Subir na fila">↑</button><button data-qdown="${esc(it.id)}" ${i===arr.length-1?'disabled':''} aria-label="Descer na fila">↓</button></span></div>`;
   const rowL = (it, grouped) => {
     if(db.settings.skin === 'locadora') return spine(it);
     const p = prog(it);
@@ -678,8 +723,9 @@ function vList(){
   let body;
   if(!items.length) body = db.items.length ? `<div class="empty"><b class="hf">Nada com esse filtro</b>Troque o status, o tipo ou a plataforma.</div>`
     : `<div class="empty"><b class="hf">Sua lista está vazia</b>Toque em Adicionar para buscar um filme, série, anime ou jogo, ou importe o histórico da Netflix.</div>`;
-  else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = items.filter(i=>i.status===k); const gg = g.filter(isGame).length, hn = !g.length ? n : gg === g.length ? GNAME[k] : gg && GNAME[k] !== SNAME[k] ? `${SNAME[k]} / ${GNAME[k]}` : (SNAME[k] || GNAME[k]);
+  else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = k === 'quero' ? queue().filter(i => items.includes(i)) : items.filter(i=>i.status===k); const gg = g.filter(isGame).length, hn = !g.length ? n : gg === g.length ? GNAME[k] : gg && GNAME[k] !== SNAME[k] ? `${SNAME[k]} / ${GNAME[k]}` : (SNAME[k] || GNAME[k]);
     return g.length ? `<h2 class="hf">${esc(hn)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
+  else if(qmode) body = `<p class="note" style="margin:4px 0 6px">Sua fila: use as setas para ordenar e a estrela para marcar o próximo.</p><div class="lrows">${items.map(rowQ).join('')}</div>`;
   else body = block(items);
   return backupBanner() + `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
     <div class="frow">
@@ -691,23 +737,25 @@ function vList(){
     </div>${body}`;
 }
 function vAdd(){
-  const seg = [['tmdb','Filme/Série'],['anilist','Anime'],['rawg','Jogo'],['manual','Manual'],['netflix','Netflix']].map(([k,n])=>`<button data-src="${k}" class="${ui.src===k?'on':''}">${n}</button>`).join('');
+  const seg = [['all','Tudo'],['explore','Explorar'],['tmdb','Filme/Série'],['anilist','Anime'],['rawg','Jogo'],['manual','Manual'],['netflix','Netflix']].map(([k,n])=>`<button data-src="${k}" class="${ui.src===k?'on':''}">${n}</button>`).join('');
   const shareBanner = ui.share ? `<div class="banner">Recebido${ui.share.platform ? ' da '+esc(ui.share.platform) : ''}: escolha o título certo abaixo${ui.share.platform ? ' e a plataforma já vem preenchida' : ''}.</div>` : '';
   if(ui.src === 'manual') return `<div class="seg">${seg}</div>
     <div class="panel"><b>Cadastro manual</b><p class="note">Para o que não aparece na busca. Você preenche título, tipo, capa (foto do celular) e, se quiser, temporadas e episódios.</p>
     <p style="margin-top:12px"><button class="btn wide" id="manualGo">Começar cadastro</button></p></div>`;
   if(ui.src === 'netflix') return `<div class="seg">${seg}</div>${vImport()}`;
+  if(ui.src === 'explore') return `<div class="seg">${seg}</div>${vExplore()}`;
   const noKey = ui.src === 'tmdb' && !db.settings.tmdbKey.trim();
   const keyMsg = ui.src === 'rawg' ? `<div class="panel"><b>Falta a chave do RAWG</b><p class="note">A busca de jogos usa o RAWG, que pede uma chave gratuita. Pegue em <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">rawg.io/apidocs</a> e cole em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`
     : `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">A busca de filmes e séries usa o TMDB, que pede uma chave gratuita. Cole a sua em Ajustes. Anime funciona sem chave.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
   const res = ui.searching ? '<p class="note">Buscando…</p>'
-    : ui.results.length ? ui.results.map((r,i)=>`<button class="res" data-pick="${i}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:10px">${esc(r.title)}</span>${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>
+    : ui.results.length ? ui.results.map((r,i)=>`${ui.src==='all' && (i===0 || ui.results[i-1].group !== r.group) ? `<h2 class="hf grp">${esc(r.group)}<button class="more" data-more="${r.gsrc}">Ver mais</button></h2>` : ''}<button class="res" data-pick="${i}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:10px">${esc(r.title)}</span>${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>
         <span><b>${esc(r.title)}</b><br><span class="note">${esc([r.kind, r.year, r.extra].filter(Boolean).join(' · '))}</span>${db.items.some(it=>it.source===r.source&&it.sourceId===r.sourceId)?'<br><span class="note c-assistindo">Já está na lista</span>':''}</span></button>`).join('')
     : ui.lastQ ? '<p class="note">Nada encontrado. Tente o nome em inglês ou o original, ou use o cadastro manual.</p>' : '';
   return `<div class="seg">${seg}</div>${shareBanner}
     ${noKey ? keyMsg : ''}
-    <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':ui.src==='rawg'?'Nome do jogo':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
+    <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':ui.src==='rawg'?'Nome do jogo':ui.src==='all'?'Filme, série, anime ou jogo':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
     <div id="results">${res}</div>
+    ${ui.src === 'all' && !db.settings.tmdbKey.trim() ? '<p class="note" style="margin-top:14px">Sem a chave do TMDB, a busca em Tudo traz só animes e jogos. A chave entra em Ajustes.</p>' : ''}
     ${ui.src === 'rawg' ? '<p class="note" style="margin-top:14px">Não precisa de chave. Dados de jogos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. Capas: Steam, quando o jogo está lá; se não tiver, toque na capa e use uma foto.</p>' : ''}
     ${!ui.lastQ && !ui.share && ui.src !== 'rawg' ? `<p class="note" style="margin-top:24px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
 }
@@ -735,6 +783,75 @@ function vSettings(){
     <p><textarea id="gpl">${esc((s.gamePlatforms||DEF_GPLAT).join('\n'))}</textarea></p>
     <p><button class="btn sec" id="plSave">Salvar plataformas</button></p></div>
   <p class="note">Dados de filmes e séries: TMDB. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de anime: AniList. Dados de jogos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>; capas de jogos: Steam.</p>`;
+}
+
+/* ---------- explorar por plataforma (TMDB discover, catálogo do Brasil) ---------- */
+const EX_TYPES = [['filme','Filmes'],['serie','Séries'],['anime','Animes']];
+const EX_SORT = [['pop','Populares'],['top','Mais bem avaliados'],['new','Lançamentos']];
+let provCache = null;
+async function provIds(){
+  if(provCache) return provCache;
+  const [m, t] = await Promise.all([tmdb('/watch/providers/movie', {watch_region:'BR'}), tmdb('/watch/providers/tv', {watch_region:'BR'})]);
+  const map = {};
+  [...(m.results||[]), ...(t.results||[])].forEach(p => { const n = PROV_MAP[p.provider_name] || p.provider_name; (map[n] = map[n] || new Set()).add(p.provider_id); });
+  provCache = Object.fromEntries(Object.entries(map).map(([k, v]) => [k, [...v].join('|')]));
+  return provCache;
+}
+function exState(){
+  if(!ui.ex){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x)); ui.ex = {plat: pl[0] || 'Netflix', type:'filme', sort:'pop', page:1, results:[], loading:false, done:false, err:''}; }
+  return ui.ex;
+}
+async function exLoad(more){
+  const ex = exState();
+  if(!more){ ex.page = 1; ex.results = []; ex.done = false; }
+  ex.loading = true; ex.err = ''; render();
+  try{
+    const ids = await provIds();
+    const pid = ids[ex.plat];
+    if(!pid){ ex.err = `Não achei ${ex.plat} no catálogo do Brasil do TMDB.`; ex.loading = false; ex.done = true; render(); return; }
+    const mt = ex.type === 'filme' ? 'movie' : 'tv';
+    const today = new Date().toISOString().slice(0,10);
+    const params = {watch_region:'BR', with_watch_providers:pid, with_watch_monetization_types:'flatrate', page:String(ex.page), include_adult:'false'};
+    if(ex.sort === 'pop') params.sort_by = 'popularity.desc';
+    if(ex.sort === 'top'){ params.sort_by = 'vote_average.desc'; params['vote_count.gte'] = '300'; }
+    if(ex.sort === 'new'){ params.sort_by = mt === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'; params[mt === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = today; params['vote_count.gte'] = '5'; }
+    if(ex.type === 'anime'){ params.with_genres = '16'; params.with_original_language = 'ja'; }
+    if(ex.type === 'serie') params.without_genres = '16';
+    const d = await tmdb('/discover/' + mt, params);
+    const got = (d.results||[]).map(x => tmdbRes(Object.assign({media_type: mt}, x)));
+    ex.results = ex.results.concat(got.filter(g => !ex.results.some(r => r.sourceId === g.sourceId)));
+    ex.done = ex.page >= (d.total_pages || 1) || !got.length;
+    ex.page++;
+  }catch(e){ ex.err = e.message; }
+  ex.loading = false; render();
+}
+function vExplore(){
+  if(!db.settings.tmdbKey.trim()) return `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">O Explorar usa o catálogo do TMDB por plataforma. Cole a chave em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
+  const ex = exState();
+  const plats = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x));
+  if(!ex.results.length && !ex.loading && !ex.err && !ex.done) setTimeout(() => exLoad(false));
+  const grid = ex.results.map((r, i) => { const has = db.items.some(x => x.source === r.source && x.sourceId === r.sourceId);
+    return `<div class="excard"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:12px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+      <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.year)}</div>
+      ${has ? '<span class="cm c-assistindo" style="display:block;padding:9px 0">Na lista</span>' : `<button class="btn sec simadd" data-exadd="${i}">+ Quero ver</button>`}</div>`; }).join('');
+  return `<span class="lbl" style="margin-top:0">Plataforma</span>
+    <div class="chips">${plats.map(p => `<button class="chip ${ex.plat===p?'on':''}" data-explat="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <div class="chips">${EX_TYPES.map(([k,n]) => `<button class="chip ${ex.type===k?'on':''}" data-extype="${k}">${n}</button>`).join('')}<span style="width:8px;flex:none"></span>${EX_SORT.map(([k,n]) => `<button class="chip ${ex.sort===k?'on':''}" data-exsort="${k}">${n}</button>`).join('')}</div>
+    ${ex.err ? `<p class="note">${esc(ex.err)}</p>` : ''}
+    <div class="exgrid">${grid}</div>
+    ${ex.loading ? '<p class="note" style="margin-top:12px">Carregando…</p>' : !ex.done && ex.results.length ? '<p style="margin-top:14px"><button class="btn sec wide" data-exmore="1">Carregar mais</button></p>' : ''}
+    <p class="note" style="margin-top:14px;font-size:12px">Catálogo do Brasil, títulos inclusos na assinatura. Dados: TMDB (fonte de disponibilidade: JustWatch).</p>`;
+}
+async function exAdd(r, btn){
+  btn.disabled = true; btn.textContent = 'Adicionando…';
+  try{
+    const it = await fromTmdb(r);
+    Object.keys(it).forEach(k => { if(k[0] === '_') delete it[k]; });
+    if(ui.ex && ui.ex.type === 'anime') it.type = 'anime';
+    it.platform = ui.ex ? ui.ex.plat : ''; it.status = 'quero'; it.addedAt = it.updatedAt = Date.now(); it.order = queue().length;
+    db.items.unshift(it); save(); render();
+    toast(`${it.title}: no Quero ver`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); toast('Desfeito'); });
+  }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
 }
 
 /* ---------- importação da Netflix ---------- */
@@ -907,9 +1024,44 @@ function handleShare(){
 function openInfo(it){
   ui.infoId = it.id; ui.dice = null;
   renderInfo(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
+  loadSim(it);
   if(!it.detailAt && ['tmdb','anilist'].includes(it.source)){
     fetchDetails(it).then(() => { if(ui.infoId === it.id) renderInfo(); }).catch(() => { if(ui.infoId === it.id){ ui.infoErr = true; renderInfo(); } });
   }
+}
+const simCache = {};
+function simHtml(it){
+  if(!['tmdb','anilist'].includes(it.source)) return '';
+  const sc = simCache[it.id];
+  if(!sc) return '<span class="lbl">Parecidos com este</span><p class="note">Carregando…</p>';
+  if(sc === 'erro' || !sc.length) return '';
+  return `<span class="lbl">Parecidos com este</span><div class="row-scroll">${sc.map((r, i) => { const has = db.items.find(x => x.source === r.source && x.sourceId === r.sourceId);
+    return `<div class="mini"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:11px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
+      <div class="ct">${esc(r.title)}</div><div class="cm">${esc([r.kind, r.year].filter(Boolean).join(' · '))}</div>
+      ${has ? '<span class="cm c-assistindo">Na lista</span>' : `<button class="btn sec simadd" data-sim="${i}">+ Quero ver</button>`}</div>`; }).join('')}</div>`;
+}
+async function loadSim(it){
+  if(simCache[it.id] || !['tmdb','anilist'].includes(it.source)) return;
+  try{
+    if(it.source === 'tmdb'){
+      const d = await tmdb('/' + it.sourceId + '/recommendations');
+      simCache[it.id] = (d.results||[]).filter(x => x.media_type === 'movie' || x.media_type === 'tv' || !x.media_type).slice(0,10).map(x => tmdbRes(Object.assign({media_type: it.sourceId.split('/')[0] === 'movie' ? 'movie' : 'tv'}, x)));
+    } else {
+      const d = await anilist(`query($id:Int){Media(id:$id){recommendations(sort:RATING_DESC,perPage:10){nodes{mediaRecommendation{${AF}}}}}}`, {id: +it.sourceId});
+      simCache[it.id] = ((d.Media && d.Media.recommendations && d.Media.recommendations.nodes) || []).map(n => n.mediaRecommendation).filter(Boolean).map(aniRes);
+    }
+  }catch(e){ simCache[it.id] = 'erro'; }
+  if(ui.infoId === it.id) renderInfo();
+}
+async function addSim(r, btn){
+  btn.disabled = true; btn.textContent = 'Adicionando…';
+  try{
+    const it = r.source === 'tmdb' ? await fromTmdb(r) : await fromAnilist(r);
+    Object.keys(it).forEach(k => { if(k[0] === '_') delete it[k]; });
+    it.status = 'quero'; it.addedAt = it.updatedAt = Date.now(); it.order = queue().length;
+    db.items.unshift(it); save(); render(); renderInfo();
+    toast(`${it.title}: no Quero ver`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); renderInfo(); toast('Desfeito'); });
+  }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
 }
 function closeInfo(){ ui.infoId = null; ui.dice = null; ui.infoErr = false; $('#info').classList.remove('open'); if(!draft) document.body.style.overflow = ''; }
 async function fetchDetails(it){
@@ -956,6 +1108,7 @@ function renderInfo(){
   <span class="lbl">Sinopse</span>${ov}
   ${fmtRun(it) ? `<p class="note">${esc(fmtRun(it))}</p>` : ''}
   ${it.note ? `<span class="lbl">Sua anotação</span><p class="ov">${esc(it.note)}</p>` : ''}
+  ${simHtml(it)}
   ${it.source === 'tmdb' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: TMDB</p>' : it.source === 'anilist' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: AniList (sinopse em inglês)</p>' : ''}`;
 }
 
@@ -1007,7 +1160,8 @@ $('#info').addEventListener('click', e => {
   if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); return; }
   if(ds.done){ const it = find(ds.done); if(it) markDone(it); return; }
   if(ds.edit){ const it = find(ds.edit); closeInfo(); if(it) openEditor(it, false); return; }
-  if(ds.start){ const it = find(ds.start); if(!it) return; const undo = snapshot(it); it.status = 'assistindo'; it.updatedAt = Date.now(); save(); render(); renderInfo(); toast(`${it.title}: ${sname(it)}`, undo); return; }
+  if(ds.sim){ const it = db.items.find(i => i.id === ui.infoId); const r = it && simCache[it.id] && simCache[it.id][+ds.sim]; if(r) addSim(r, t); return; }
+  if(ds.start){ const it = find(ds.start); if(!it) return; it.next = false; const undo = snapshot(it); it.status = 'assistindo'; it.updatedAt = Date.now(); save(); render(); renderInfo(); toast(`${it.title}: ${sname(it)}`, undo); return; }
   if(ds.dtime){ ui.dice.time = ds.dtime; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
   if(ds.dtype){ ui.dice.type = ds.dtype; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
   if(ds.roll){ rollDice(); renderDice(); return; }
@@ -1089,7 +1243,7 @@ function saveDraft(){
   if(d.status === 'platinado' && d.type !== 'jogo') d.status = 'concluido';
   Object.keys(d).forEach(k => { if(k[0] === '_') delete d[k]; });
   d.updatedAt = Date.now();
-  if(draftNew){ d.addedAt = d.updatedAt; db.items.unshift(d); }
+  if(draftNew){ d.addedAt = d.updatedAt; if(d.status === 'quero') d.order = queue().length; db.items.unshift(d); }
   else { const i = db.items.findIndex(x=>x.id===d.id); if(i>=0) db.items[i] = d; }
   save(); closeSheet(); toast(draftNew ? 'Adicionado' : 'Salvo');
   if(draftNew){ ui.view = d.status==='assistindo' ? 'assistindo' : 'lista'; ui.share = null; ui.results = []; ui.lastQ = ''; }
@@ -1129,10 +1283,27 @@ const Q_BATCH = `query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id episode
 const aniTitle = m => (m.title && (m.title.english || m.title.romaji)) || 'Sem título';
 const FMT = {TV:'Série de TV', TV_SHORT:'Curta', ONA:'Web', MOVIE:'Filme', OVA:'OVA', SPECIAL:'Especial', MUSIC:'Clipe'};
 
+const tmdbRes = r => ({source:'tmdb', sourceId:r.media_type+'/'+r.id, mt:r.media_type, id:r.id,
+  title:r.title||r.name, year:(r.release_date||r.first_air_date||'').slice(0,4),
+  kind: r.media_type==='movie' ? 'Filme' : ((r.genre_ids||[]).includes(16) && r.original_language==='ja' ? 'Anime' : 'Série'),
+  extra: (r.original_title||r.original_name) !== (r.title||r.name) ? (r.original_title||r.original_name) : '',
+  poster: r.poster_path ? IMG + r.poster_path : ''});
+const aniRes = m => ({source:'anilist', sourceId:String(m.id), m, title:aniTitle(m), year:m.seasonYear||'', kind:FMT[m.format]||m.format||'', extra: m.episodes ? m.episodes+' ep' : (m.status==='RELEASING'?'Em exibição':''), poster:m.coverImage&&m.coverImage.large||''});
+async function searchTmdb(q){
+  const d = await tmdb('/search/multi', {query:q, include_adult:'false'});
+  return (d.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv').slice(0,20).map(tmdbRes);
+}
+async function searchAni(q){ const d = await anilist(Q_SEARCH, {q}); return d.Page.media.map(aniRes); }
 async function search(q){
   ui.lastQ = q; ui.searching = true; ui.results = []; render();
   try{
-    if(ui.src === 'rawg' && !db.settings.rawgKey.trim()){
+    if(ui.src === 'all'){
+      const jobs = [db.settings.tmdbKey.trim() ? searchTmdb(q) : Promise.resolve([]), searchAni(q), wikiGames(q)];
+      const [a, b, c] = await Promise.allSettled(jobs);
+      const tag = (res, group, gsrc) => (res.status === 'fulfilled' ? res.value : []).slice(0,5).map(x => Object.assign(x, {group, gsrc}));
+      ui.results = [...tag(a,'Filmes e séries','tmdb'), ...tag(b,'Animes','anilist'), ...tag(c,'Jogos','rawg')];
+      if([a,b,c].every(x => x.status === 'rejected')) throw new Error('Sem conexão com as bases agora');
+    } else if(ui.src === 'rawg' && !db.settings.rawgKey.trim()){
       ui.results = await wikiGames(q);
     } else if(ui.src === 'rawg'){
       const k = db.settings.rawgKey.trim();
@@ -1144,16 +1315,9 @@ async function search(q){
       ui.results = (d.results||[]).map(g => ({source:'rawg', sourceId:String(g.id), g, title:g.name, year:(g.released||'').slice(0,4), kind:'Jogo',
         extra: (g.platforms||[]).map(x=>x.platform && x.platform.name).filter(Boolean).slice(0,3).join(', '), poster: rawgImg(g.background_image)}));
     } else if(ui.src === 'tmdb'){
-      const d = await tmdb('/search/multi', {query:q, include_adult:'false'});
-      ui.results = (d.results||[]).filter(r=>r.media_type==='movie'||r.media_type==='tv').slice(0,20).map(r=>({
-        source:'tmdb', sourceId:r.media_type+'/'+r.id, mt:r.media_type, id:r.id,
-        title:r.title||r.name, year:(r.release_date||r.first_air_date||'').slice(0,4),
-        kind: r.media_type==='movie' ? 'Filme' : ((r.genre_ids||[]).includes(16) && r.original_language==='ja' ? 'Anime' : 'Série'),
-        extra: (r.original_title||r.original_name) !== (r.title||r.name) ? (r.original_title||r.original_name) : '',
-        poster: r.poster_path ? IMG + r.poster_path : ''}));
+      ui.results = await searchTmdb(q);
     } else {
-      const d = await anilist(Q_SEARCH, {q});
-      ui.results = d.Page.media.map(m=>({source:'anilist', sourceId:String(m.id), m, title:aniTitle(m), year:m.seasonYear||'', kind:FMT[m.format]||m.format||'', extra: m.episodes ? m.episodes+' ep' : (m.status==='RELEASING'?'Em exibição':''), poster:m.coverImage&&m.coverImage.large||''}));
+      ui.results = await searchAni(q);
     }
   }catch(e){ toast(e.message); }
   ui.searching = false; render();
@@ -1307,6 +1471,15 @@ $('#main').addEventListener('click', async e => {
   else if(ds.go){ ui.view = ds.go; render(); }
   else if(ds.skin){ setSkin(ds.skin); }
   else if(ds.dice){ openDice(); }
+  else if(ds.explat){ exState().plat = ds.explat; exLoad(false); }
+  else if(ds.extype){ exState().type = ds.extype; exLoad(false); }
+  else if(ds.exsort){ exState().sort = ds.exsort; exLoad(false); }
+  else if(ds.exmore){ exLoad(true); }
+  else if(ds.exadd){ const r = ui.ex && ui.ex.results[+ds.exadd]; if(r) exAdd(r, t); }
+  else if(ds.more){ ui.src = ds.more; search(ui.lastQ); }
+  else if(ds.start){ const it = find(ds.start); if(it){ const undo = snapshot(it); it.status = 'assistindo'; it.next = false; it.updatedAt = Date.now(); save(); render(); window.scrollTo(0,0); toast(`${it.title}: ${sname(it)}`, undo); } }
+  else if(ds.qup || ds.qdown){ moveQueue(ds.qup || ds.qdown, ds.qup ? -1 : 1); }
+  else if(ds.qnext){ setNext(ds.qnext); }
   else if(ds.lay){ db.settings.listLayout = ds.lay; save(); render(); }
   else if(ds.improw){ const r = ui.imp.rows[+ds.improw]; r.on = !r.on; render(); }
   else if(ds.impall){ ui.imp.rows.forEach(r => r.on = ds.impall === '1'); render(); }
