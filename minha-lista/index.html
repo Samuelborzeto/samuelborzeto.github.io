@@ -77,7 +77,7 @@ textarea{height:90px;padding:10px 12px;resize:vertical}
 
 /* capas */
 .poster{position:relative;aspect-ratio:2/3;border-radius:var(--rs);overflow:hidden;background:var(--s2);display:block;border:var(--bw) solid var(--bc)}
-.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster img{position:relative;z-index:1;width:100%;height:100%;object-fit:cover;display:block}
 [data-skin=manga] .poster::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.3) 1px,transparent 1.3px) 0 0/5px 5px;mix-blend-mode:multiply;pointer-events:none}
 [data-skin=manga] .poster img{filter:contrast(1.1) saturate(.85)}
 .ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:10px;font-family:var(--fh);font-weight:var(--hw);text-transform:var(--tt);font-size:17px;line-height:1.05;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.35);background:linear-gradient(160deg,hsl(var(--h) 55% 62%),hsl(var(--h) 50% 24%))}
@@ -348,7 +348,7 @@ function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const hash = s => { let h = 0; for(const c of String(s||'')) h = (h*31 + c.charCodeAt(0)) >>> 0; return h; };
 const norm = s => String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-const poster = it => it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy">` : `<span class="ph" style="--h:${hash(it.title)%360}">${esc(it.title||'?')}</span>`;
+const poster = it => `<span class="ph" style="--h:${hash(it.title)%360}">${esc(it.title||'?')}</span>` + (it.poster ? `<img src="${esc(it.poster)}" alt="" loading="lazy" onerror="this.remove()">` : '');
 
 function applySkin(){
   const k = SKINS[db.settings.skin] ? db.settings.skin : 'cinema';
@@ -516,7 +516,8 @@ function vList(){
   let body;
   if(!items.length) body = db.items.length ? `<div class="empty"><b class="hf">Nada com esse filtro</b>Troque o status, o tipo ou a plataforma.</div>`
     : `<div class="empty"><b class="hf">Sua lista está vazia</b>Toque em Adicionar para buscar um filme, série, anime ou jogo, ou importe o histórico da Netflix.</div>`;
-  else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = items.filter(i=>i.status===k); return g.length ? `<h2 class="hf">${esc(n)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
+  else if(ui.status === 'todos' && ui.sort === 'recente') body = statusList(ui.type==='jogo').map(([k,n]) => { const g = items.filter(i=>i.status===k); const gg = g.filter(isGame).length, hn = !g.length ? n : gg === g.length ? GNAME[k] : gg && GNAME[k] !== SNAME[k] ? `${SNAME[k]} / ${GNAME[k]}` : (SNAME[k] || GNAME[k]);
+    return g.length ? `<h2 class="hf">${esc(hn)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
   else body = block(items);
   return `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
     <div class="frow">
@@ -534,18 +535,18 @@ function vAdd(){
     <div class="panel"><b>Cadastro manual</b><p class="note">Para o que não aparece na busca. Você preenche título, tipo, capa (foto do celular) e, se quiser, temporadas e episódios.</p>
     <p style="margin-top:12px"><button class="btn wide" id="manualGo">Começar cadastro</button></p></div>`;
   if(ui.src === 'netflix') return `<div class="seg">${seg}</div>${vImport()}`;
-  const noKey = (ui.src === 'tmdb' && !db.settings.tmdbKey.trim()) || (ui.src === 'rawg' && !db.settings.rawgKey.trim());
+  const noKey = ui.src === 'tmdb' && !db.settings.tmdbKey.trim();
   const keyMsg = ui.src === 'rawg' ? `<div class="panel"><b>Falta a chave do RAWG</b><p class="note">A busca de jogos usa o RAWG, que pede uma chave gratuita. Pegue em <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">rawg.io/apidocs</a> e cole em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`
     : `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">A busca de filmes e séries usa o TMDB, que pede uma chave gratuita. Cole a sua em Ajustes. Anime funciona sem chave.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
   const res = ui.searching ? '<p class="note">Buscando…</p>'
-    : ui.results.length ? ui.results.map((r,i)=>`<button class="res" data-pick="${i}"><span class="poster">${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy">`:`<span class="ph" style="--h:${hash(r.title)%360};font-size:10px">${esc(r.title)}</span>`}</span>
+    : ui.results.length ? ui.results.map((r,i)=>`<button class="res" data-pick="${i}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:10px">${esc(r.title)}</span>${r.poster?`<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>
         <span><b>${esc(r.title)}</b><br><span class="note">${esc([r.kind, r.year, r.extra].filter(Boolean).join(' · '))}</span>${db.items.some(it=>it.source===r.source&&it.sourceId===r.sourceId)?'<br><span class="note c-assistindo">Já está na lista</span>':''}</span></button>`).join('')
     : ui.lastQ ? '<p class="note">Nada encontrado. Tente o nome em inglês ou o original, ou use o cadastro manual.</p>' : '';
   return `<div class="seg">${seg}</div>${shareBanner}
     ${noKey ? keyMsg : ''}
     <form class="sform" id="sform"><input class="inp" id="sq" type="search" placeholder="${ui.src==='anilist'?'Nome do anime':ui.src==='rawg'?'Nome do jogo':'Nome do filme ou série'}" value="${esc(ui.lastQ)}" autocomplete="off" ${noKey?'disabled':''}><button class="btn" ${noKey?'disabled':''}>Buscar</button></form>
     <div id="results">${res}</div>
-    ${ui.src === 'rawg' ? '<p class="note" style="margin-top:14px">Dados de jogos: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a></p>' : ''}
+    ${ui.src === 'rawg' ? '<p class="note" style="margin-top:14px">Não precisa de chave. Dados de jogos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>. Capas: Steam, quando o jogo está lá; se não tiver, toque na capa e use uma foto.</p>' : ''}
     ${!ui.lastQ && !ui.share && ui.src !== 'rawg' ? `<p class="note" style="margin-top:24px">Dica: no app da Netflix, da Crunchyroll ou de outra plataforma, toque em Compartilhar num título e escolha Minha Lista. Ele chega aqui já buscado.</p>` : ''}`;
 }
 function vSettings(){
@@ -558,10 +559,6 @@ function vSettings(){
     <p class="note">Gratuita para uso pessoal. Crie a conta e gere a chave em <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>. Serve tanto a "Chave da API" curta quanto o "Token de leitura" longo.</p>
     <p><input class="inp" id="tk" value="${esc(s.tmdbKey)}" placeholder="Cole a chave aqui" autocomplete="off" spellcheck="false"></p>
     <p><button class="btn sec" id="tkSave">Salvar chave</button></p></div>
-  <div class="panel"><b>Chave do RAWG (jogos)</b>
-    <p class="note">Gratuita para uso pessoal. Crie a conta e copie a chave em <a href="https://rawg.io/apidocs" target="_blank" rel="noopener">rawg.io/apidocs</a>.</p>
-    <p><input class="inp" id="rk" value="${esc(s.rawgKey)}" placeholder="Cole a chave aqui" autocomplete="off" spellcheck="false"></p>
-    <p><button class="btn sec" id="rkSave">Salvar chave</button></p></div>
   <div class="panel"><b>Backup</b>
     <p class="note">A lista fica guardada só neste celular. Exporte de vez em quando e guarde o arquivo no Drive. Último backup: ${esc(lb)}.</p>
     <p style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="exp">Exportar</button><button class="btn sec" id="imp">Importar</button></p></div>
@@ -575,7 +572,7 @@ function vSettings(){
     <p class="note" style="margin-top:10px"><b>Jogos</b></p>
     <p><textarea id="gpl">${esc((s.gamePlatforms||DEF_GPLAT).join('\n'))}</textarea></p>
     <p><button class="btn sec" id="plSave">Salvar plataformas</button></p></div>
-  <p class="note">Dados de filmes e séries: TMDB. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de anime: AniList. Dados de jogos: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a>.</p>`;
+  <p class="note">Dados de filmes e séries: TMDB. Este app usa a API do TMDB, mas não é endossado nem certificado pelo TMDB. Dados de anime: AniList. Dados de jogos: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>; capas de jogos: Steam.</p>`;
 }
 
 /* ---------- importação da Netflix ---------- */
@@ -789,7 +786,7 @@ function renderSheet(){
   ${d.type !== 'filme' && !g ? `<div class="tog"><span><b>Acompanhar episódios</b><br><span class="note">Mostra temporada e episódio e libera o botão +1</span></span><button class="sw ${d.track?'on':''}" id="eTrack" aria-label="Acompanhar episódios" aria-pressed="${!!d.track}"></button></div>${seasons}` : ''}
   <span class="lbl">Anotação</span>
   <textarea id="eNote" placeholder="${g ? 'Onde parei, chefe em que travei, o que achei...' : 'Onde parei, quem indicou, o que achei...'}" aria-label="Anotação">${esc(d.note)}</textarea>
-  ${d.source === 'rawg' ? '<p class="note" style="font-size:12px">Dados do jogo: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a></p>' : ''}
+  ${d.source === 'rawg' ? '<p class="note" style="font-size:12px">Dados do jogo: <a href="https://rawg.io" target="_blank" rel="noopener">RAWG</a></p>' : d.source === 'wikidata' ? '<p class="note" style="font-size:12px">Dados do jogo: <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a></p>' : ''}
   <div class="acts">${draftNew ? '' : `<button class="btn danger" id="del">${delArm ? 'Toque de novo para excluir' : 'Excluir'}</button>`}<button class="btn" id="saveIt">Salvar</button></div>`;
 }
 function syncDraft(){
@@ -855,7 +852,9 @@ const FMT = {TV:'Série de TV', TV_SHORT:'Curta', ONA:'Web', MOVIE:'Filme', OVA:
 async function search(q){
   ui.lastQ = q; ui.searching = true; ui.results = []; render();
   try{
-    if(ui.src === 'rawg'){
+    if(ui.src === 'rawg' && !db.settings.rawgKey.trim()){
+      ui.results = await wikiGames(q);
+    } else if(ui.src === 'rawg'){
       const k = db.settings.rawgKey.trim();
       const u = new URL('https://api.rawg.io/api/games'); u.searchParams.set('key', k); u.searchParams.set('search', q); u.searchParams.set('page_size', '20');
       const res = await fetch(u);
@@ -878,6 +877,38 @@ async function search(q){
     }
   }catch(e){ toast(e.message); }
   ui.searching = false; render();
+}
+/* jogos sem chave: Wikidata para nome/ano/plataforma, Steam para a capa */
+const WIKI = 'https://www.wikidata.org/w/api.php';
+const WIKI_PLAT = {'PlayStation 5':'PS5','PlayStation 4':'PS4','PlayStation 3':'PS3','Xbox Series X and Series S':'Xbox Series','Xbox Series X':'Xbox Series','Xbox One':'Xbox One','Xbox 360':'Xbox 360','Nintendo Switch':'Nintendo Switch','Nintendo Switch 2':'Nintendo Switch 2','Microsoft Windows':'PC (Steam)','Windows':'PC (Steam)','macOS':'PC (Steam)','Linux':'PC (Steam)','Android':'Celular','iOS':'Celular'};
+const GAME_Q = new Set(['Q7889','Q4393107','Q1137109','Q865493','Q21125433','Q64170203','Q16070115']);
+async function wikiGet(params){
+  const u = new URL(WIKI); Object.entries(Object.assign({format:'json', origin:'*'}, params)).forEach(([a,b]) => u.searchParams.set(a,b));
+  const r = await fetch(u); if(!r.ok) throw new Error('Wikidata respondeu ' + r.status); return r.json();
+}
+const claimIds = (e, p) => ((e.claims && e.claims[p]) || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean);
+const wLabel = e => { const l = e.labels || {}; return (l['pt-br'] || l.pt || l.en || Object.values(l)[0] || {}).value || ''; };
+async function wikiGames(q){
+  const found = await wikiGet({action:'wbsearchentities', search:q, language:'pt', uselang:'pt', type:'item', limit:'25'});
+  const ids = (found.search||[]).map(x => x.id);
+  if(!ids.length) return [];
+  const ent = (await wikiGet({action:'wbgetentities', ids:ids.join('|'), props:'claims|labels', languages:'pt-br|pt|en'})).entities || {};
+  const desc = Object.fromEntries((found.search||[]).map(x => [x.id, (x.description||'')]));
+  const games = ids.map(id => ent[id]).filter(e => e && (claimIds(e,'P31').some(v => GAME_Q.has(v.id)) || /jogo eletr|video ?game|jogo de v[ií]deo/i.test(desc[e.id])));
+  const platIds = [...new Set(games.flatMap(e => claimIds(e,'P400').map(v => v.id)))].slice(0,50);
+  let plat = {};
+  if(platIds.length){ const pe = (await wikiGet({action:'wbgetentities', ids:platIds.join('|'), props:'labels', languages:'en'})).entities || {}; plat = Object.fromEntries(Object.entries(pe).map(([k,v]) => [k, (v.labels && v.labels.en && v.labels.en.value) || ''])); }
+  return games.map(e => {
+    const steam = claimIds(e,'P1733')[0];
+    const date = claimIds(e,'P577').map(v => v.time).filter(Boolean).sort()[0] || '';
+    const plats = claimIds(e,'P400').map(v => plat[v.id]).filter(Boolean);
+    return {source:'wikidata', sourceId:e.id, title:wLabel(e) || q, year:date.slice(1,5), kind:'Jogo', extra:plats.slice(0,3).join(', '),
+      poster: steam ? `https://cdn.akamai.steamstatic.com/steam/apps/${encodeURIComponent(steam)}/library_600x900.jpg` : '',
+      plats: [...new Set(plats.map(n => WIKI_PLAT[n] || n))]};
+  });
+}
+function fromWiki(r){
+  return newItem({type:'jogo', title:r.title, year:r.year, poster:r.poster, source:'wikidata', sourceId:r.sourceId, track:false, hours:0, pct:0, _prov:r.plats});
 }
 const rawgImg = u => u ? u.replace('/media/games/','/media/crop/600/400/games/').replace('/media/screenshots/','/media/crop/600/400/screenshots/') : '';
 function fromRawg(r){
@@ -993,7 +1024,7 @@ $('#main').addEventListener('click', async e => {
     const dup = db.items.find(it=>it.source===r.source && it.sourceId===r.sourceId);
     if(dup){ openEditor(dup, false); return; }
     t.disabled = true;
-    try{ openEditor(r.source==='tmdb' ? await fromTmdb(r) : r.source==='rawg' ? fromRawg(r) : await fromAnilist(r), true); }catch(err){ toast(err.message); }
+    try{ openEditor(r.source==='tmdb' ? await fromTmdb(r) : r.source==='rawg' ? fromRawg(r) : r.source==='wikidata' ? fromWiki(r) : await fromAnilist(r), true); }catch(err){ toast(err.message); }
     t.disabled = false;
   }
   else if(t.id === 'manualGo') openEditor(newItem({}), true);
