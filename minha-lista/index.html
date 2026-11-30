@@ -68,11 +68,11 @@ main{padding:14px 16px 24px;max-width:1100px;margin:0 auto;position:relative}
 [data-skin=locadora] .chip{border:0;border-radius:6px}
 [data-skin=manga] .chip{border:2px solid #111;border-radius:0;font-weight:700}
 .chip.on{background:var(--chipOn);color:var(--chipOnInk);border-color:var(--chipOn);font-weight:700}
-.frow{display:flex;gap:8px;margin-bottom:10px}
-.frow select{flex:1;padding:0 8px;font-size:15px}
+.frow{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.15fr) minmax(0,1.07fr);gap:8px;margin-bottom:10px}
+.frow select{width:100%;-webkit-appearance:none;appearance:none;padding:0 26px 0 12px;font-size:14px;text-overflow:ellipsis;white-space:nowrap;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 select,.inp,textarea{height:44px;border-radius:var(--rs);border:1px solid var(--line);background:var(--s1);color:var(--ink);padding:0 12px;font-size:16px;width:100%}
 [data-skin=manga] select,[data-skin=manga] .inp,[data-skin=manga] textarea{border:2px solid #111}
-[data-skin=locadora] select,[data-skin=locadora] .inp,[data-skin=locadora] textarea{background:#fff;color:#14141a;border:0}
+[data-skin=locadora] select,[data-skin=locadora] .inp,[data-skin=locadora] textarea{background-color:#fff;color:#14141a;border:0}
 textarea{height:90px;padding:10px 12px;resize:vertical}
 
 /* capas */
@@ -112,13 +112,13 @@ textarea{height:90px;padding:10px 12px;resize:vertical}
 .lst{font-size:11px;color:#f2b33d;letter-spacing:1px}
 .pill{flex:none;font-size:11px;font-weight:700;color:var(--mut);white-space:nowrap}
 .lplus{flex:none;width:44px;height:44px;border-radius:var(--rs);border:var(--bw) solid var(--bc);background:var(--s2);color:var(--ink);font-weight:800;font-size:13px}
-.crow{display:flex;gap:10px;align-items:flex-start}.crow .chips{flex:1}
+.chips.fade{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
 .lmain .ph{font-size:10px;padding:5px}
-.lay{display:flex;flex:none;height:38px;overflow:hidden;background:var(--s1);border-radius:var(--rs);border:var(--bw) solid var(--bc)}
-[data-skin=locadora] .lay{background:#fff;color:#14141a}
-.lay button{width:40px;height:100%;border:0;background:none;color:inherit;display:grid;place-items:center;border-radius:var(--rs);opacity:.5}
-.lay button.on{opacity:1;background:var(--chipOn);color:var(--chipOnInk)}
-.lay svg{width:18px;height:18px}
+.crow{display:flex;gap:6px;align-items:flex-start}.crow .chips{flex:1}
+.laybtn{flex:none;width:44px;height:38px;border-radius:19px;border:1px solid var(--line);background:var(--s1);color:var(--ink);display:grid;place-items:center;padding:0}
+[data-skin=locadora] .laybtn{border:0;border-radius:6px;background:#14141a;color:#ffd400}
+[data-skin=manga] .laybtn{border:2px solid #111;border-radius:0;background:#fff}
+.laybtn svg{width:19px;height:19px}
 
 /* destaque: cinema */
 .hero-c{position:relative;margin:-14px -16px 0;padding:18px 16px 4px}
@@ -497,11 +497,12 @@ function vList(){
     : `<div class="empty"><b class="hf">Sua lista está vazia</b>Toque em Adicionar para buscar um filme, série ou anime, ou importe o histórico da Netflix.</div>`;
   else if(ui.status === 'todos' && ui.sort === 'recente') body = STATUS.map(([k,n]) => { const g = items.filter(i=>i.status===k); return g.length ? `<h2 class="hf">${esc(n)}<small>${g.length}</small></h2>${block(g, true)}` : ''; }).join('');
   else body = block(items);
-  return `<div class="crow"><div class="chips">${chips}</div><div class="lay" role="group" aria-label="Visualização"><button data-lay="linhas" class="${lay==='linhas'?'on':''}" aria-label="Ver em linhas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button data-lay="capas" class="${lay==='capas'?'on':''}" aria-label="Ver em capas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/></svg></button></div></div>
+  return `<div class="crow"><div class="chips fade">${chips}</div><button class="laybtn" data-lay="${lay==='capas'?'linhas':'capas'}" aria-label="${lay==='capas'?'Ver em linhas':'Ver em capas'}">${lay==='capas'?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="7" height="10" rx="1"/><rect x="13" y="3" width="7" height="10" rx="1"/><rect x="4" y="15" width="7" height="6" rx="1"/><rect x="13" y="15" width="7" height="6" rx="1"/></svg>'}</button></div>
     <div class="frow">
       <select id="ft" aria-label="Tipo"><option value="todos">Tipo</option>${TYPES.map(([k,n])=>`<option value="${k}" ${ui.type===k?'selected':''}>${n}s</option>`).join('')}</select>
       <select id="fp" aria-label="Plataforma"><option value="">Plataforma</option>${plats.map(p=>`<option ${ui.plat===p?'selected':''}>${esc(p)}</option>`).join('')}</select>
       <select id="fo" aria-label="Ordem"><option value="recente" ${ui.sort==='recente'?'selected':''}>Recentes</option><option value="nome" ${ui.sort==='nome'?'selected':''}>Nome</option><option value="nota" ${ui.sort==='nota'?'selected':''}>Nota</option></select>
+
 
     </div>${body}`;
 }
