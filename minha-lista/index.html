@@ -15,7 +15,8 @@
 </head>
 <body>
 <header>
-  <div class="hrow"><h1 class="hf" id="brand">Minha Lista</h1><span class="count" id="count"></span>
+  <div class="hrow"><h1 class="hf" id="brand" role="button" tabindex="0" aria-label="Trocar de perfil">Minha Lista</h1><button class="pchip" id="profBtn" hidden aria-label="Trocar de perfil"></button><span class="count" id="count"></span>
+    <button class="ibtn" id="micBtn" aria-label="Falar com a lista"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="ibtn" id="diceBtn" aria-label="O que eu vejo hoje?"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></button>
     <button class="ibtn" id="skinBtn" aria-label="Trocar tema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.5-1.2-.3-.3-.5-.7-.5-1.2 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5c0-4-4-7.4-9-7.4z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="11" cy="7" r="1.2"/><circle cx="15.5" cy="8" r="1.2"/></svg></button></div>
   <input class="search" id="q" type="search" placeholder="Filtrar minha lista" autocomplete="off">
@@ -32,6 +33,7 @@
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet" id="info"></div>
+<div id="voice" class="pick voice" role="dialog" aria-label="Comando de voz"></div>
 <div id="pick" class="pick" role="dialog" aria-label="Adicionar como"></div>
 <input type="file" id="imgPick" accept="image/*" hidden>
 <input type="file" id="jsonPick" accept="application/json,.json" hidden>

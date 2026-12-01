@@ -29,12 +29,26 @@ const SKINS = {
 const SKIN_ORDER = ['cinema','locadora','manga','neon','pixel','rpg'];
 const SPINES = [['#14141a','#fff','#36c98a'],['#ff3b30','#fff','#fff'],['#f4ead2','#14141a','#f2a93b'],['#0d1f66','#fff','#58a6ff'],['#2a9d5c','#fff','#ffd400'],['#f2a93b','#14141a','#14141a']];
 
+/* perfis: cada um tem a própria lista; o perfil 'main' usa as chaves antigas */
+const MKEY = 'minhalista.meta';
+function loadMeta(){
+  let m = null; try{ m = JSON.parse(localStorage.getItem(MKEY)); }catch(e){}
+  if(!m || !Array.isArray(m.profiles) || !m.profiles.length) m = {profiles:[{id:'main', name:'Eu'}], cur:'main', at:0, gone:{}};
+  if(!m.profiles.some(p => p.id === 'main')) m.profiles.unshift({id:'main', name:'Eu'});
+  if(!m.profiles.some(p => p.id === m.cur)) m.cur = 'main';
+  m.gone = m.gone || {};
+  return m;
+}
+let PM = loadMeta();
+const saveMeta = () => { try{ localStorage.setItem(MKEY, JSON.stringify(PM)); }catch(e){} };
+const LK = (id = PM.cur) => id === 'main' ? KEY : KEY + ':' + id;
+const IK = (id = PM.cur) => id === 'main' ? 'db' : 'db:' + id;
+const curProf = () => PM.profiles.find(p => p.id === PM.cur) || PM.profiles[0];
+const SHARED = ['tmdbKey','rawgKey','syncToken','gistId'];
 const blank = () => ({items:[], settings:{tmdbKey:'', rawgKey:'', platforms:DEF_PLAT.slice(), gamePlatforms:DEF_GPLAT.slice(), lastRefresh:0, lastBackup:0, skin:'cinema'}});
-function load(){
-  try{
-    const d = JSON.parse(localStorage.getItem(KEY));
-    if(d && Array.isArray(d.items)) return {items:d.items, settings:Object.assign(blank().settings, d.settings), savedAt:d.savedAt||0, deleted:d.deleted||{}, log:d.log||[]};
-  }catch(e){}
+const shape = d => d && Array.isArray(d.items) ? {items:d.items, settings:Object.assign(blank().settings, d.settings), savedAt:d.savedAt||0, deleted:d.deleted||{}, log:d.log||[]} : null;
+function load(id){
+  try{ const d = shape(JSON.parse(localStorage.getItem(LK(id)))); if(d) return d; }catch(e){}
   return blank();
 }
 let db = load();
@@ -44,22 +58,23 @@ const IDB = {
   h: null,
   open(){ return this.h || (this.h = new Promise((ok, no) => { const q = indexedDB.open('minha-lista', 1); q.onupgradeneeded = () => q.result.createObjectStore('kv'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); })); },
   async get(k){ const d = await this.open(); return new Promise((ok, no) => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); },
-  async set(k, v){ const d = await this.open(); return new Promise((ok, no) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+  async set(k, v){ const d = await this.open(); return new Promise((ok, no) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); },
+  async del(k){ const d = await this.open(); return new Promise((ok, no) => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 };
 let saveTimer = null;
 function save(){ saveLocal(); scheduleSync(); }
 function saveLocal(){
   db.savedAt = Date.now();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    const json = JSON.stringify(db);
-    IDB.set('db', JSON.parse(json)).catch(() => toast('Não consegui salvar no aparelho'));
-    try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); else localStorage.removeItem(KEY); }catch(e){}
-  }, 120);
+  saveTimer = setTimeout(() => { saveTimer = null; writeNow().catch(() => toast('Não consegui salvar no aparelho')); }, 120);
   if(!persistAsked && navigator.storage && navigator.storage.persist){ persistAsked = true; navigator.storage.persist().catch(()=>{}); }
 }
-window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; const json = JSON.stringify(db); IDB.set('db', JSON.parse(json)).catch(()=>{}); try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); }catch(e){} } });
+function writeNow(){
+  const json = JSON.stringify(db);
+  try{ if(json.length < 4.5e6) localStorage.setItem(LK(), json); else localStorage.removeItem(LK()); }catch(e){}
+  return IDB.set(IK(), JSON.parse(json));
+}
+window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; writeNow().catch(()=>{}); } });
 
 const ui = {view: db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', sort:'recente', q:'', src:'all', results:[], searching:false, lastQ:'', share:null, imp:null};
 let draft = null, draftNew = false, delArm = false, installEvt = null;
@@ -98,6 +113,7 @@ function applySkin(){
   document.documentElement.dataset.skin = k;
   $('#themeColor').setAttribute('content', SKINS[k].theme);
   $('#brand').textContent = SKINS[k].brand;
+  profBadge();
   document.querySelectorAll('[data-t]').forEach(el => el.textContent = SKINS[k][el.dataset.t]);
 }
 function setSkin(k){ db.settings.skin = k; save(); applySkin(); render(); toast(`Tema: ${SKINS[k].name}`); }
@@ -134,7 +150,8 @@ function catGone(it){ return it.cat && !it.cat.has && it.platform && it.catOk !=
 function catTxt(it){ return catGone(it) ? `saiu da ${it.platform}` : ''; }
 function idleTxt(it){ const d = idleDays(it); return d >= 7 ? `parado há ${d} dias` : ''; }
 
-function logEv(id, k, n){ db.log = db.log || []; db.log.push({t: Date.now(), id, k, n: n || 1}); if(db.log.length > 6000) db.log.splice(0, db.log.length - 6000); }
+const trimLog = L => L.length > 6000 ? L.filter((e, i) => e.k === 'note' || i >= L.length - 6000) : L;
+function logEv(id, k, n, x){ db.log = db.log || []; const e = {t: Date.now(), id, k, n: n || 1}; if(x) e.x = x; db.log.push(e); db.log = trimLog(db.log); }
 const DONE = st => st === 'concluido' || st === 'platinado';
 function plusOne(it){
   const p = prog(it); if(!p) return;
@@ -177,7 +194,7 @@ function heroBtn(it, cls){
 }
 function heroCinema(it){
   const p = prog(it), a = airTxt(it);
-  return `<section class="hero-c" style="--g1:hsl(${hash(it.title)%360} 45% 32%)"><div class="glow"></div><button class="heroswap" data-heroswap="1" aria-label="Trocar o destaque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></svg><span>${db.settings.heroId === it.id ? 'Fixado' : 'Trocar'}</span></button><div class="in">
+  return `<section class="hero-c" style="${heroStyle(it)}"><div class="glow"></div><button class="heroswap" data-heroswap="1" aria-label="Trocar o destaque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></svg><span>${db.settings.heroId === it.id ? 'Fixado' : 'Trocar'}</span></button><div class="in">
     <div class="top"><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}</button>
       <div><div class="kick">${esc((it.status !== 'assistindo' ? sname(it) : isGame(it) ? S().kickG : S().kick).toUpperCase())}</div><h3>${esc(it.title)}</h3><div class="meta">${esc(meta(it))}</div></div></div>
     ${p ? `<div><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div>
@@ -243,7 +260,7 @@ function vWatching(){
   const skin = db.settings.skin;
   const [hero, ...rest] = w.length ? w : [pz.shift()].filter(Boolean);
   const hk = (SKINS[skin] && SKINS[skin].hero) || skin;
-  let html = hero ? (hk === 'locadora' ? heroLocadora(hero) : hk === 'manga' ? heroManga(hero) : heroCinema(hero)) : '';
+  let html = hero ? (hk === 'locadora' ? heroLocadora(hero) : hk === 'manga' ? heroManga(hero) : heroCinema(hero)) + heroExtras(hero) : '';
   const list = arr => skin === 'locadora' ? arr.map(spine).join('') : `<div class="row-scroll">${arr.map(miniCard).join('')}</div>`;
   if(rest.length) html += `<h2 class="hf">${esc(S().more)}<small>${rest.length} em andamento</small></h2>${list(rest)}`;
   if(pz.length) html += `<h2 class="hf">${esc(S().paused)}<small>${pz.length}</small></h2>${list(pz)}`;
@@ -254,7 +271,7 @@ function vWatching(){
   if(gone.length) html += `<h2 class="hf">Mudou de catálogo</h2>${gone.map(it => `<div class="rowx"><button class="card poster" data-open="${esc(it.id)}">${poster(it)}</button><div class="info"><div class="t">${esc(it.title)}</div>
     <div class="air">Saiu da ${esc(it.platform)}. ${it.cat.now.length ? 'Agora em: ' + esc(it.cat.now.slice(0,3).join(', ')) : 'Não está em nenhuma assinatura no momento.'}</div>
     <div class="catact">${it.cat.now.length ? `<button class="btn" data-catswap="${esc(it.id)}">Trocar para ${esc(it.cat.now[0])}</button>` : ''}<button class="btn sec" data-catok="${esc(it.id)}">Ok</button></div></div></div>`).join('')}`;
-  if(soon.length) html += `<h2 class="hf">Sai essa semana</h2>${soon.map(it=>`<div class="rowx"><button class="card poster" data-open="${esc(it.id)}">${poster(it)}</button><div class="info"><div class="t">${esc(it.title)}</div><div class="air">${esc(airTxt(it))}</div></div></div>`).join('')}`;
+  if(soon.length) html += `<h2 class="hf">Sai essa semana<small><button class="linkbtn" data-ics="1">Mandar para a agenda</button></small></h2>${soon.map(it=>`<div class="rowx"><button class="card poster" data-open="${esc(it.id)}">${poster(it)}</button><div class="info"><div class="t">${esc(it.title)}</div><div class="air">${esc(airTxt(it))}</div></div></div>`).join('')}`;
   return html;
 }
 function queue(){
@@ -394,7 +411,15 @@ function vSettings(){
   const lb = s.lastBackup ? new Date(s.lastBackup).toLocaleDateString('pt-BR') : 'nunca';
   const skins = SKIN_ORDER.map(k=>`<button class="skin ${s.skin===k?'on':''}" data-skin="${k}" aria-pressed="${s.skin===k}"><div class="sw1" style="${SKINS[k].sw}">${esc(SKINS[k].brand)}</div><div class="sw2">${esc(SKINS[k].name)}</div></button>`).join('');
   return `<div class="panel"><b>Estatísticas</b><p class="note">Seus números do ano, retrospectiva e cards para compartilhar.</p><p style="margin-top:10px"><button class="btn wide" data-stats="1">Ver estatísticas</button></p></div>
-  <div class="panel"><b>Tema</b><p class="note">Também dá para trocar pelo botão de paleta no topo.</p><div class="skins">${skins}</div></div>
+  <div class="panel" id="profPanel"><b>Perfis</b><p class="note">Cada perfil tem a própria lista, tema, diário e metas. Dá para ter um seu, um para cada pessoa da casa e um "Juntos" para o que vocês veem em casal ou em família. A chave do TMDB e a sincronização valem para todos. Para trocar, toque no nome do app no topo.</p>
+    ${PM.profiles.map(p => `<div class="prow2">${ui.prRen === p.id
+      ? `<input class="inp" id="prRenIn" value="${esc(p.name)}" maxlength="24" autocomplete="off"><button class="btn" data-prsave="${esc(p.id)}">Salvar</button>`
+      : `<span><b>${esc(p.name)}</b>${p.id === PM.cur ? ' <span class="note">· em uso</span>' : ''}</span>
+        <span class="pra">${p.id === PM.cur ? '' : `<button class="btn sec" data-pruse="${esc(p.id)}">Usar</button>`}<button class="btn sec" data-prren="${esc(p.id)}">Renomear</button>${p.id === 'main' ? '' : `<button class="btn sec ${ui.prDel === p.id ? 'danger' : ''}" data-prdel="${esc(p.id)}">${ui.prDel === p.id ? 'Apagar mesmo?' : 'Apagar'}</button>`}</span>`}</div>`).join('')}
+    <div class="sform" style="margin-top:10px"><input class="inp" id="prNew" placeholder="Novo perfil (ex.: Juntos, Filhos)" maxlength="24" autocomplete="off"><button class="btn" data-pradd="1">Criar</button></div>
+    ${s.syncToken ? '<p class="note" style="margin-top:8px">Os perfis vão junto na sincronização. No celular de outra pessoa, conecte o mesmo token e escolha o perfil dela ou o Juntos.</p>' : ''}</div>
+  <div class="panel"><b>Tema</b><p class="note">Também dá para trocar pelo botão de paleta no topo.</p><div class="skins">${skins}</div>
+    <div class="tog" style="margin-top:12px"><span><b>Cor do destaque pela capa</b><br><span class="note">No tema Sala de cinema, o card grande pega a cor do pôster</span></span><button class="sw ${s.coverColor === false ? '' : 'on'}" data-cover="1" aria-label="Cor do destaque pela capa" aria-pressed="${s.coverColor !== false}"></button></div></div>
   ${installEvt ? `<div class="panel"><b>Instalar na tela inicial</b><p><button class="btn wide" id="install">Instalar app</button></p></div>` : ''}
   <div class="panel"><b>Chave do TMDB</b>
     <p class="note">Gratuita para uso pessoal. Crie a conta e gere a chave em <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>. Serve tanto a "Chave da API" curta quanto o "Token de leitura" longo.</p>
@@ -415,6 +440,7 @@ function vSettings(){
   <div class="panel"><b>Backup</b>
     <p class="note">A lista fica guardada só neste celular. O Exportar abre o Compartilhar do Android: escolha Drive para guardar a cópia. Último backup: ${esc(lb)}.</p>
     <p style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="exp">Exportar</button><button class="btn sec" id="imp">Importar</button></p></div>
+  <div class="panel"><b>Agenda</b><p class="note">Gera um arquivo com as datas dos próximos episódios e estreias da sua lista para importar no Google Agenda. Para um título só, use "Pôr na agenda" na tela de detalhes.</p><p style="margin-top:10px"><button class="btn sec" data-ics="1">Baixar lançamentos (.ics)</button></p></div>
   <div class="panel"><b>Atualizar dados</b>
     <p class="note">Busca episódios novos e datas de lançamento dos títulos em andamento. Também roda sozinho quando você abre o app (no máximo a cada 6 horas).</p>
     <p><button class="btn sec" id="refresh">Atualizar agora</button></p></div>
@@ -580,6 +606,225 @@ async function exAdd(r, btn){
   }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
 }
 
+/* ---------- abrir na plataforma ---------- */
+const OPEN = {'Netflix':'https://www.netflix.com/search?q=', 'Prime Video':'https://www.primevideo.com/search?phrase=', 'Disney+':'https://www.disneyplus.com/search?q=',
+  'Max':'https://play.max.com/search?q=', 'Crunchyroll':'https://www.crunchyroll.com/search?q=', 'Globoplay':'https://globoplay.globo.com/busca/?q=',
+  'Apple TV+':'https://tv.apple.com/br/search?term=', 'Paramount+':'https://www.paramountplus.com/br/search/?q=', 'YouTube':'https://www.youtube.com/results?search_query=',
+  'PC (Steam)':'https://store.steampowered.com/search/?term=', 'PS5':'https://store.playstation.com/pt-br/search/', 'PS4':'https://store.playstation.com/pt-br/search/',
+  'Xbox Series':'https://www.xbox.com/pt-BR/search?q=', 'Xbox One':'https://www.xbox.com/pt-BR/search?q=', 'PC (Game Pass)':'https://www.xbox.com/pt-BR/search?q=',
+  'Nintendo Switch':'https://www.nintendo.com/pt-br/search/#q=', 'Nintendo Switch 2':'https://www.nintendo.com/pt-br/search/#q=', 'PC (Epic)':'https://store.epicgames.com/pt-BR/browse?q=',
+  'Cinema':'https://www.google.com/search?q='};
+function openUrl(it){
+  const base = OPEN[it.platform]; if(!base) return '';
+  const q = it.platform === 'Cinema' ? `${it.title} ingressos cinema` : it.title;
+  return base + encodeURIComponent(q);
+}
+function openBtn(it, cls){ const u = openUrl(it); return u ? `<a class="btn sec ${cls||''}" href="${esc(u)}" target="_blank" rel="noopener">${it.platform === 'Cinema' ? 'Ver sessões' : 'Abrir na ' + esc(it.platform)}</a>` : ''; }
+
+/* ---------- próximo episódio com nome (sem sinopse) ---------- */
+const epBusy = new Set();
+function epKey(it){
+  const p = prog(it); if(!p || p.game) return null;
+  const s = it.seasons[p.cur];
+  if(it.source === 'tmdb' && String(it.sourceId||'').startsWith('tv/')){ const n = s.n != null ? s.n : +((/(\d+)/.exec(s.label||'')||[])[1] || p.cur + 1); return 'tmdb:' + n; }
+  if(it.source === 'anilist' && s.ref) return 'ani:' + s.ref;
+  return null;
+}
+async function ensureEp(it){
+  const key = epKey(it); if(!key || epBusy.has(it.id)) return;
+  if(it.epInfo && it.epInfo.key === key && Date.now() - it.epInfo.at < 3*864e5) return;
+  epBusy.add(it.id);
+  let eps = [];
+  try{
+    if(key.startsWith('tmdb:')){
+      const d = await tmdb('/' + it.sourceId + '/season/' + key.slice(5));
+      eps = (d.episodes || []).map(e => ({n: e.episode_number, name: e.name && !/^(Episódio|Episode) \d+$/i.test(e.name) ? e.name : '', rt: e.runtime || 0}));
+    } else {
+      const d = await anilist('query($id:Int){Media(id:$id){duration streamingEpisodes{title}}}', {id: +key.slice(4)});
+      const m = d.Media || {};
+      eps = (m.streamingEpisodes || []).map(x => { const mm = /(?:Episode|Episódio|Ep\.?)\s*(\d+)\s*[-–:]\s*(.+)/i.exec(x.title || ''); return mm ? {n: +mm[1], name: mm[2].trim(), rt: m.duration || 0} : null; }).filter(Boolean);
+      if(!eps.length && m.duration) eps = [{n: 0, name: '', rt: m.duration}];
+    }
+  }catch(e){}
+  it.epInfo = {key, at: Date.now(), eps};
+  epBusy.delete(it.id); saveLocal(); if(ui.view === 'assistindo') render();
+}
+function nextEpTxt(it){
+  const p = prog(it); if(!p || p.game || !it.epInfo || it.epInfo.key !== epKey(it)) return '';
+  const n = p.watched + 1; if(p.eps && n > p.eps) return '';
+  const e = it.epInfo.eps.find(x => x.n === n) || it.epInfo.eps.find(x => x.n === 0);
+  if(!e) return '';
+  return [`Próximo: E${n}`, e.n ? e.name : '', e.rt ? `${e.rt} min` : ''].filter(Boolean).join(' · ');
+}
+function heroExtras(it){
+  ensureEp(it);
+  const nx = nextEpTxt(it), ob = openBtn(it, 'hx');
+  if(!nx && !ob) return '';
+  return `<div class="herox">${nx ? `<span class="nxt">${esc(nx)}</span>` : ''}${ob}</div>`;
+}
+
+/* ---------- agenda ---------- */
+function upcoming(){
+  const out = [];
+  db.items.filter(i => !['concluido','platinado','largado'].includes(i.status)).forEach(it => {
+    if(it.airing && it.airing.at > Date.now() - 864e5) out.push({it, at: it.airing.at, what: `${it.title} – ${it.airing.label}`});
+    if(it.type === 'filme' && it.release && Date.parse(it.release + 'T12:00:00') > Date.now() - 864e5) out.push({it, at: Date.parse(it.release + 'T12:00:00'), what: `${it.title} – estreia`});
+  });
+  return out.sort((a,b) => a.at - b.at);
+}
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`; };
+function gcalUrl(ev){
+  const d1 = ymd(ev.at), d2 = ymd(ev.at + 864e5);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ev.what) + '&dates=' + d1 + '/' + d2 + '&details=' + encodeURIComponent([ev.it.platform, 'Minha Lista'].filter(Boolean).join(' · '));
+}
+async function exportIcs(){
+  const evs = upcoming();
+  if(!evs.length){ toast('Nenhum lançamento marcado nos próximos dias'); return; }
+  const escI = t => String(t).replace(/[\\,;]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  const body = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Minha Lista//PT-BR','CALSCALE:GREGORIAN',
+    ...evs.flatMap(ev => ['BEGIN:VEVENT', `UID:${ev.it.id}-${ymd(ev.at)}@minha-lista`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,
+      `DTSTART;VALUE=DATE:${ymd(ev.at)}`, `DTEND;VALUE=DATE:${ymd(ev.at + 864e5)}`, `SUMMARY:${escI(ev.what)}`, `DESCRIPTION:${escI(ev.it.platform || '')}`, 'END:VEVENT']),
+    'END:VCALENDAR'].join('\r\n');
+  const file = new File([body], 'minha-lista-lancamentos.ics', {type:'text/calendar'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); return; }catch(e){ if(e && e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+  toast(`${evs.length} ${evs.length===1?'lançamento':'lançamentos'} no arquivo`);
+}
+
+/* ---------- atalhos do ícone ---------- */
+function currentHero(){
+  const pinned = db.settings.heroId && db.items.find(i => i.id === db.settings.heroId && !['concluido','platinado','largado'].includes(i.status));
+  return pinned || db.items.filter(i => i.status === 'assistindo').sort((a,b) => (b.updatedAt||0)-(a.updatedAt||0))[0];
+}
+function handleAct(){
+  const p = new URLSearchParams(location.search); const act = p.get('act'); if(!act) return false;
+  history.replaceState(null, '', location.pathname);
+  if(act === 'add'){ ui.view = 'add'; ui.src = 'all'; render(); setTimeout(() => { const q = $('#sq'); if(q) q.focus(); }, 300); return true; }
+  ui.view = 'assistindo'; render();
+  if(act === 'dice') openDice();
+  if(act === 'plus'){ const it = currentHero(); if(it && prog(it)) plusOne(it); else toast('Nada no destaque para dar +1'); }
+  if(act === 'voice') setTimeout(() => startVoice(), 400);
+  return true;
+}
+
+/* ---------- comando de voz ---------- */
+const NUMW = {um:1, uma:1, dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6, sete:7, oito:8, nove:9, dez:10, onze:11, doze:12, treze:13, quatorze:14, catorze:14, quinze:15, vinte:20, meia:0.5};
+const toNum = w => w == null ? 1 : /^\d+$/.test(w) ? +w : (NUMW[w] || null);
+function matchItem(q){
+  q = norm(q); if(!q) return null;
+  const qt = q.split(' ').filter(w => w.length > 1);
+  let best = null, bs = 0;
+  db.items.forEach(it => {
+    [norm(it.title), norm(it.original)].filter(Boolean).forEach(t => {
+      let sc = t === q ? 100 : (t.startsWith(q) || q.startsWith(t)) ? 80 : (t.includes(q) || q.includes(t)) ? 65 : 0;
+      if(!sc){ const tt = new Set(t.split(' ')); const hit = qt.filter(w => tt.has(w)).length; sc = qt.length ? Math.round(hit / Math.max(qt.length, tt.size) * 60) : 0; }
+      if(['assistindo','pausado'].includes(it.status)) sc += 3;
+      if(sc > bs){ bs = sc; best = it; }
+    });
+  });
+  return bs >= 30 ? best : null;
+}
+function plusN(it, n){
+  if(isGame(it)){ it.hours = (+it.hours||0) + n; logEv(it.id, 'h', n); if(['quero','pausado'].includes(it.status)) it.status = 'assistindo'; it.track = true; it.updatedAt = Date.now(); return `${it.title}: ${prog(it).label}`; }
+  if(!it.track){ it.track = true; if(!(it.seasons||[]).length) it.seasons = [{label:'Temporada 1', eps:0, watched:0}]; }
+  let done = 0;
+  for(let i = 0; i < n; i++){ const p = prog(it); const s = it.seasons[p.cur]; if(+s.eps && (+s.watched||0) >= +s.eps) break; s.watched = (+s.watched||0) + 1; done++; }
+  if(done) logEv(it.id, 'ep', done);
+  if(['quero','pausado'].includes(it.status)) it.status = 'assistindo';
+  it.updatedAt = Date.now();
+  const np = prog(it);
+  if(np.done){ it.status = 'concluido'; it.doneAt = Date.now(); logEv(it.id, 'done'); return `${it.title}: concluído`; }
+  return `${it.title}: ${np.label}`;
+}
+function platIn(txt){
+  const all = [...new Set([...(db.settings.platforms||[]), ...(db.settings.gamePlatforms||DEF_GPLAT), 'Netflix','Prime Video','Disney+','Max','Crunchyroll','Globoplay','Cinema'])];
+  for(const p of all){ const np = norm(p); const m = new RegExp('\\s(na|no|pela|pelo|em)\\s(a\\s|o\\s)?' + np.replace(/ /g,'\\s') + '$').exec(txt); if(m) return {plat: p, rest: txt.slice(0, m.index).trim()}; }
+  return {plat:'', rest: txt};
+}
+function voiceCmd(raw){
+  const t = norm(raw).replace(/\bepisodios?\b|\beps?\b/g, 'episodio').replace(/\s+/g, ' ').trim();
+  let m;
+  const apply = (it, fn, msg) => { const undo = snapshotMany([it]); fn(it); save(); render(); if(ui.infoId) renderInfo(); toast(msg || `${it.title}: ${sname(it)}`, undo); };
+  const notFound = q => { toast(`Não achei "${q}" na lista. Abrindo a busca.`); ui.view = 'add'; ui.src = 'all'; search(q); };
+  if((m = /^(?:assisti|vi|terminei de ver)(?: mais)?(?: (\w+))?(?: episodio)? (?:de|do|da|em|no|na) (.+)$/.exec(t)) || (m = /^(?:mais|\+) ?(\w+)? ?(?:episodio)? (?:de|do|da|em|no|na) (.+)$/.exec(t))){
+    const n = toNum(m[1]); const it = matchItem(m[2]);
+    if(!n || n < 1) return toast(`Não entendi o número em "${raw}"`);
+    if(!it) return notFound(m[2]);
+    const undo = snapshotMany([it]); const msg = plusN(it, Math.round(n)); save(); render(); toast(msg, undo); return;
+  }
+  if((m = /^joguei(?: mais)?(?: (\w+))? horas? (?:de|do|da|em|no|na) (.+)$/.exec(t))){
+    const n = toNum(m[1]); const it = matchItem(m[2]);
+    if(!it) return notFound(m[2]);
+    const undo = snapshotMany([it]); const msg = plusN(it, Math.max(1, Math.round(n || 1))); save(); render(); toast(msg, undo); return;
+  }
+  if((m = /^(?:terminei|acabei|zerei|conclui|finalizei|platinei)(?: de (?:ver|assistir|jogar))? (.+)$/.exec(t))){
+    const it = matchItem(m[1]); if(!it) return toast(`Não achei "${m[1]}" na lista`);
+    const plat = /^platinei/.test(t) && isGame(it);
+    return apply(it, x => { x.status = plat ? 'platinado' : 'concluido'; x.updatedAt = x.doneAt = Date.now(); logEv(x.id, 'done'); });
+  }
+  if((m = /^(?:pausei|parei|parei de ver|larguei|desisti de)(?: de (?:ver|assistir|jogar))? (.+)$/.exec(t))){
+    const it = matchItem(m[1]); if(!it) return toast(`Não achei "${m[1]}" na lista`);
+    const largar = /^(larguei|desisti)/.test(t);
+    return apply(it, x => { x.status = largar ? 'largado' : 'pausado'; x.updatedAt = Date.now(); });
+  }
+  if((m = /^(?:comecei|comecei a (?:ver|assistir|jogar)|vou (?:ver|assistir|jogar)|to vendo|estou vendo|to jogando|estou jogando) (.+)$/.exec(t))){
+    const {plat, rest} = platIn(m[1]); const it = matchItem(rest);
+    if(!it){ ui.share = plat ? {name: rest, platform: plat} : null; return notFound(rest); }
+    return apply(it, x => { x.status = 'assistindo'; if(plat) x.platform = plat; x.updatedAt = Date.now(); if(!isGame(x) && x.type !== 'filme' && (x.seasons||[]).length) x.track = true; });
+  }
+  if((m = /^(?:quero (?:ver|assistir|jogar)|adiciona|adicionar|coloca|bota|salva) (.+)$/.exec(t))){
+    const {plat, rest} = platIn(m[1].replace(/ na (minha )?lista$/, '')); const it = matchItem(rest);
+    if(!it){ ui.share = plat ? {name: rest, platform: plat} : null; return notFound(rest); }
+    return apply(it, x => { x.status = 'quero'; x.order = queue().length; if(plat) x.platform = plat; x.updatedAt = Date.now(); });
+  }
+  if(t.length > 2){ const it = matchItem(t); if(it){ openInfo(it); return; } }
+  toast(`Não entendi: "${raw}"`);
+}
+let rec = null;
+function startVoice(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ toast('Este navegador não tem reconhecimento de voz'); return; }
+  if(rec){ try{ rec.abort(); }catch(e){} }
+  rec = new SR(); rec.lang = 'pt-BR'; rec.interimResults = true; rec.maxAlternatives = 1;
+  const ov = $('#voice'); ov.classList.add('open');
+  ov.innerHTML = `<div class="vbox"><div class="vdot"></div><p class="vlive">Pode falar…</p>
+    <p class="note">Exemplos: "assisti mais 2 de Frieren" · "comecei Dark na Netflix" · "terminei Ruptura" · "joguei 3 horas de Hollow Knight" · "quero ver Duna"</p>
+    <button class="btn sec" data-vstop="1">Cancelar</button></div>`;
+  let final = '';
+  rec.onresult = e => { let txt = ''; for(const r of e.results){ txt += r[0].transcript; if(r.isFinal) final = txt; } const l = ov.querySelector('.vlive'); if(l) l.textContent = txt; };
+  rec.onerror = e => { ov.classList.remove('open'); if(e.error === 'not-allowed') toast('Libere o microfone para o app nas configurações do Chrome'); else if(e.error !== 'aborted' && e.error !== 'no-speech') toast('Não consegui ouvir agora'); };
+  rec.onend = () => { ov.classList.remove('open'); rec = null; if(final.trim()) voiceCmd(final.trim()); };
+  try{ rec.start(); }catch(e){ ov.classList.remove('open'); toast('Não consegui abrir o microfone'); }
+}
+
+/* ---------- cor do destaque puxada da capa ---------- */
+const colBusy = new Set();
+function coverColor(it){
+  if(!it.poster || (it.color && it.colorFor === it.poster) || colBusy.has(it.id)) return;
+  colBusy.add(it.id);
+  loadImg(it.poster).then(im => {
+    let col = null;
+    if(im){ try{
+      const c = document.createElement('canvas'); c.width = c.height = 24; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data; let R = 0, G = 0, B = 0, W = 0;
+      for(let i = 0; i < d.length; i += 4){ const r = d[i], g = d[i+1], b = d[i+2]; const mx = Math.max(r,g,b), mn = Math.min(r,g,b); const sat = mx ? (mx - mn) / mx : 0; const w = sat * sat * (mx > 40 ? 1 : 0.2) + 0.01; R += r*w; G += g*w; B += b*w; W += w; }
+      const r = R/W/255, g = G/W/255, b = B/W/255; const mx = Math.max(r,g,b), mn = Math.min(r,g,b); let h = 0;
+      if(mx !== mn){ const dd = mx - mn; h = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; h = Math.round(h * 60); if(h < 0) h += 360; }
+      const sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(mx + mn - 1));
+      col = {h, s: Math.round(Math.max(0.45, Math.min(0.85, sat)) * 100)};
+    }catch(e){} }
+    it.color = col; it.colorFor = it.poster; colBusy.delete(it.id); saveLocal();
+    if(col && ui.view === 'assistindo') render();
+  });
+}
+function heroStyle(it){
+  if(db.settings.coverColor === false){ return `--g1:hsl(${hash(it.title)%360} 45% 32%)`; }
+  coverColor(it);
+  const c = it.color && it.colorFor === it.poster ? it.color : null;
+  if(!c) return `--g1:hsl(${hash(it.title)%360} 45% 32%)`;
+  return `--g1:hsl(${c.h} ${c.s}% 34%);--hc:hsl(${c.h} ${Math.min(90, c.s + 10)}% 62%);--hcInk:#14111a;--hk:hsl(${c.h} ${c.s}% 72%)`;
+}
+
 /* ---------- escolher o destaque ---------- */
 function openHeroPick(){
   const cand = db.items.filter(i => ['assistindo','pausado','quero'].includes(i.status))
@@ -631,6 +876,8 @@ $('#pick').addEventListener('click', e => {
   if(t.dataset.pcancel){ closePick(); return; }
   if(t.dataset.hero !== undefined){ setHero(t.dataset.hero); return; }
   if(t.dataset.ptag){ applyTagBulk(t.dataset.ptag); return; }
+  if(t.dataset.prof){ switchProfile(t.dataset.prof); return; }
+  if(t.dataset.profman){ closePick(); closeInfo && $('#info').classList.contains('open') && closeInfo(); ui.view = 'ajustes'; render(); setTimeout(() => { const el = $('#profPanel'); if(el) el.scrollIntoView({block:'start'}); }, 30); return; }
   if(t.dataset.pst && pickFn){ const f = pickFn; closePick(); f(t.dataset.pst); }
 });
 function applyStatus(it, st){
@@ -829,7 +1076,7 @@ function handleShare(){
 }
 
 /* ---------- detalhes do título ---------- */
-function openInfo(it){
+function openInfo(it){ ui.noteOpen = false;
   ui.infoId = it.id; ui.dice = null;
   renderInfo(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
   loadSim(it);
@@ -910,13 +1157,17 @@ function renderInfo(){
       <span class="pill"><span class="dot b-${esc(it.status)}"></span>${esc(sname(it))}</span>
       ${it.rating ? `<span class="lst" style="font-size:15px">${'★'.repeat(it.rating)}</span>` : ''}</div></div>
   ${p ? `<div class="iprog"><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div><div class="track" style="margin-top:8px"><i style="width:${Math.round((p.eps?p.spct:p.pct)*100)}%"></i></div></div>` : ''}
-  ${a ? `<p class="air">${esc(a)}</p>` : ''}
-  <div class="iact">${act}${['assistindo','pausado','quero'].includes(it.status) ? `<button class="btn sec" data-pin="${esc(it.id)}">${db.settings.heroId === it.id ? 'Tirar do destaque' : 'Fixar no destaque'}</button>` : ''}<button class="btn sec" data-edit="${esc(it.id)}">Editar</button>${it.trailer ? `<a class="btn sec" href="${esc(it.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
+  ${a ? `<p class="air">${esc(a)}${(() => { const ev = upcoming().find(e => e.it.id === it.id); return ev ? ` · <a href="${esc(gcalUrl(ev))}" target="_blank" rel="noopener">Pôr na agenda</a>` : ''; })()}</p>` : (() => { const ev = upcoming().find(e => e.it.id === it.id); return ev ? `<p class="air">${esc(ev.what)} em ${esc(new Date(ev.at).toLocaleDateString('pt-BR'))} · <a href="${esc(gcalUrl(ev))}" target="_blank" rel="noopener">Pôr na agenda</a></p>` : ''; })()}
+  <div class="iact">${act}${openBtn(it)}${['assistindo','pausado','quero'].includes(it.status) ? `<button class="btn sec" data-pin="${esc(it.id)}">${db.settings.heroId === it.id ? 'Tirar do destaque' : 'Fixar no destaque'}</button>` : ''}<button class="btn sec" data-edit="${esc(it.id)}">Editar</button>${it.trailer ? `<a class="btn sec" href="${esc(it.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
   ${(it.genres||[]).length ? `<div class="prov">${it.genres.slice(0,5).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
   ${(it.tags||[]).length ? `<div class="prov">${it.tags.map(x=>`<span class="chip">#${esc(x)}</span>`).join('')}</div>` : ''}
   <span class="lbl">Sinopse</span>${ov}
   ${fmtRun(it) ? `<p class="note">${esc(fmtRun(it))}</p>` : ''}
   ${it.note ? `<span class="lbl">Sua anotação</span><p class="ov">${esc(it.note)}</p>` : ''}
+  ${(() => { const notes = (db.log||[]).filter(e => e.k === 'note' && e.id === it.id).sort((a,b) => b.t - a.t);
+    return `<span class="lbl">Diário</span>${notes.map(n => `<div class="nrow"><span class="note">${esc(new Date(n.t).toLocaleDateString('pt-BR', {day:'2-digit', month:'short', year:'numeric'}))}</span><p class="ov">${esc(n.x)}</p><button class="linkbtn" data-notedel="${n.t}">Apagar</button></div>`).join('')}
+    ${ui.noteOpen ? `<form id="noteForm" class="nform"><textarea class="inp" id="noteTx" rows="3" maxlength="500" placeholder="O que achou desse episódio, da partida, do final…"></textarea><div class="iact"><button class="btn">Salvar no diário</button><button class="btn sec" type="button" data-notecancel="1">Cancelar</button></div></form>`
+      : `<button class="btn sec" data-noteopen="1">Anotar no diário</button>`}`; })()}
   ${simHtml(it)}
   <p style="margin-top:28px"><button class="btn danger wide" data-idel="${esc(it.id)}">${ui.delArm === it.id ? 'Toque de novo para excluir' : 'Excluir da lista'}</button></p>
   ${it.source === 'tmdb' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: TMDB</p>' : it.source === 'anilist' ? '<p class="note" style="font-size:12px;margin-top:18px">Dados: AniList (sinopse em inglês)</p>' : ''}`;
@@ -1008,8 +1259,62 @@ function yearStats(y){
   return {y, ep, h, done, months, plats: by(act, i => i.platform), types: by(act, i => TNAME[i.type]), act,
     top: done.slice().sort((a,b) => (b.rating||0)-(a.rating||0) || (b.doneAt||0)-(a.doneAt||0)).slice(0,5)};
 }
+const GOALK = {
+  titulos:  ['títulos concluídos', S => S.done.length],
+  filmes:   ['filmes', S => S.done.filter(i => i.type === 'filme').length],
+  series:   ['séries', S => S.done.filter(i => i.type === 'serie').length],
+  animes:   ['animes', S => S.done.filter(i => i.type === 'anime').length],
+  jogos:    ['jogos zerados', S => S.done.filter(i => i.type === 'jogo').length],
+  episodios:['episódios', S => S.ep],
+  horas:    ['horas de jogo', S => S.h]
+};
+function goalRows(y, S1){
+  S1 = S1 || yearStats(y);
+  return (db.settings.goals || []).filter(g => g.y === y && GOALK[g.kind]).map(g => {
+    const have = GOALK[g.kind][1](S1); const pct = Math.min(1, have / Math.max(1, g.target));
+    let pace = '';
+    const now = new Date();
+    if(y === now.getFullYear() && have < g.target){
+      const start = new Date(y, 0, 1), end = new Date(y + 1, 0, 1);
+      const frac = (now - start) / (end - start); const expect = Math.round(g.target * frac);
+      const monthsLeft = Math.max(1, 12 - now.getMonth());
+      const per = Math.ceil((g.target - have) / monthsLeft);
+      pace = have >= expect ? `No ritmo. Faltam ${g.target - have}.` : monthsLeft === 1 ? `Faltam ${g.target - have} até o fim do ano.` : `Abaixo do ritmo: o esperado hoje seria ${expect}. Dá ${per} por mês até dezembro.`;
+    } else if(have >= g.target) pace = 'Meta batida!';
+    else if(y < now.getFullYear()) pace = `Ficou em ${have} de ${g.target}.`;
+    return {g, have, pct, pace, label: GOALK[g.kind][0]};
+  });
+}
+function diaryDays(y){
+  const byId = new Map(db.items.map(i => [i.id, i]));
+  const ev = (db.log || []).filter(e => new Date(e.t).getFullYear() === y && byId.has(e.id)).sort((a,b) => b.t - a.t);
+  const days = []; let cur = null;
+  ev.forEach(e => {
+    const d = new Date(e.t); const key = d.toDateString();
+    if(!cur || cur.key !== key){ cur = {key, t: e.t, rows: [], agg: new Map()}; days.push(cur); }
+    const it = byId.get(e.id);
+    if(e.k === 'note'){ cur.rows.push({it, k:'note', x: e.x, t: e.t}); return; }
+    if(e.k === 'done'){ cur.rows.push({it, k:'done', t: e.t}); return; }
+    const ak = e.id + e.k; let row = cur.agg.get(ak);
+    if(!row){ row = {it, k: e.k, n: 0, t: e.t}; cur.agg.set(ak, row); cur.rows.push(row); }
+    row.n += e.n;
+  });
+  return days;
+}
+function diaryTxt(r){
+  if(r.k === 'ep') return `${r.n} ${r.n === 1 ? 'episódio' : 'episódios'}`;
+  if(r.k === 'h') return `${r.n} ${r.n === 1 ? 'hora' : 'horas'} de jogo`;
+  if(r.k === 'done') return isGame(r.it) ? (r.it.status === 'platinado' ? 'Platinado' : 'Zerado') : 'Concluído';
+  return '';
+}
+function dayLabel(t){
+  const d = new Date(t), today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+  if(d.toDateString() === today.toDateString()) return 'Hoje';
+  if(d.toDateString() === y.toDateString()) return 'Ontem';
+  return d.toLocaleDateString('pt-BR', {weekday:'short', day:'2-digit', month:'short'});
+}
 function openStats(){
-  ui.infoId = null; ui.dice = null; ui.pv = null; ui.stats = {y: new Date().getFullYear(), card: null};
+  ui.infoId = null; ui.dice = null; ui.pv = null; ui.stats = {y: new Date().getFullYear(), card: null, tab: 'num', dn: 20};
   renderStats(); $('#info').classList.add('open'); $('#info').scrollTop = 0; document.body.style.overflow = 'hidden';
 }
 function bars(rows, max, fmt){ return rows.map(([k, v]) => `<div class="sbar"><span class="sk">${esc(k)}</span><span class="st"><i style="width:${max ? Math.max(4, Math.round(v/max*100)) : 0}%"></i></span><span class="sv">${esc(fmt ? fmt(v) : v)}</span></div>`).join(''); }
@@ -1021,7 +1326,10 @@ function renderStats(){
   const mmax = Math.max(1, ...S1.months.map(m => m.ep + m.h + m.done));
   const start = db.settings.logStart ? new Date(db.settings.logStart).toLocaleDateString('pt-BR') : '';
   $('#info').innerHTML = `<div class="shead"><b class="hf">Estatísticas</b><button class="ibtn" data-close="1" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="seg">${[['num','Números'],['diario','Diário'],['metas','Metas']].map(([k, n]) => `<button class="${st.tab === k ? 'on' : ''}" data-stab="${k}" aria-pressed="${st.tab === k}">${n}</button>`).join('')}</div>
   <div class="chips">${years.map(v => `<button class="chip ${v===y?'on':''}" data-sy="${v}">${v}</button>`).join('')}</div>
+  ${st.tab === 'diario' ? diaryHtml(y) : st.tab === 'metas' ? goalsHtml(y, S1) : `
+  ${goalRows(y, S1).length ? `<div class="glist">${goalRows(y, S1).map(goalBar).join('')}</div>` : ''}
   <div class="kpis">
     <div class="kpi"><b class="hf">${S1.done.length}</b><span>títulos concluídos</span></div>
     <div class="kpi"><b class="hf">${S1.ep}</b><span>episódios marcados</span></div>
@@ -1037,7 +1345,27 @@ function renderStats(){
   <span class="lbl">Cards para compartilhar</span>
   <div class="iact"><button class="btn" data-card="year">Retrospectiva ${y}</button><button class="btn sec" data-card="now">Vendo agora</button></div>
   ${st.card ? `<div class="cardprev"><img src="${st.card.url}" alt="Prévia do card"><div class="iact"><button class="btn" data-cshare="1">Compartilhar</button><button class="btn sec" data-cdown="1">Baixar</button></div></div>` : st.busy ? '<p class="note">Montando o card…</p>' : ''}
+  `}
   ${start ? `<p class="note" style="font-size:12px;margin-top:18px">Episódios e horas contam a partir de ${esc(start)}, quando o registro começou. Títulos concluídos antes disso só entram se você marcar de novo.</p>` : ''}`;
+}
+function goalBar(r){ return `<div class="goal"><div class="prow"><b>${r.have} de ${r.g.target} ${esc(r.label)}</b><span class="meta">${Math.round(r.pct*100)}%</span></div><div class="track"><i style="width:${Math.round(r.pct*100)}%"></i></div>${r.pace ? `<span class="note">${esc(r.pace)}</span>` : ''}</div>`; }
+function goalsHtml(y, S1){
+  const rows = goalRows(y, S1);
+  const used = new Set(rows.map(r => r.g.kind));
+  const free = Object.entries(GOALK).filter(([k]) => !used.has(k));
+  return `${rows.length ? rows.map(r => `<div class="goalwrap">${goalBar(r)}<button class="linkbtn" data-gdel="${esc(r.g.id)}">Remover meta</button></div>`).join('') : `<p class="note">Nenhuma meta para ${y}. Exemplo: 30 filmes, 12 animes ou 100 horas de jogo.</p>`}
+  ${free.length ? `<span class="lbl">Nova meta para ${y}</span>
+  <form class="sform gform" id="goalForm"><input class="inp" id="gNum" type="number" min="1" max="9999" inputmode="numeric" placeholder="Qtd." required>
+    <select class="inp" id="gKind">${free.map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join('')}</select><button class="btn">Criar</button></form>` : ''}
+  <p class="note" style="font-size:12px;margin-top:12px">As metas aparecem também no topo dos Números e no card da retrospectiva.</p>`;
+}
+function diaryHtml(y){
+  const days = diaryDays(y); const st = ui.stats;
+  if(!days.length) return `<div class="empty"><b class="hf">Diário vazio em ${y}</b>Cada episódio marcado, hora de jogo, conclusão e anotação aparece aqui, dia a dia. Para escrever, abra um título e toque em "Anotar no diário".</div>`;
+  const show = days.slice(0, st.dn);
+  return `<div class="diary">${show.map(d => `<div class="dday"><span class="lbl">${esc(dayLabel(d.t))}</span>
+    ${d.rows.map(r => `<button class="drow" data-sopen="${esc(r.it.id)}"><span class="poster">${poster(r.it)}</span><span class="f"><b>${esc(r.it.title)}</b>${r.k === 'note' ? `<span class="dnote">${esc(r.x)}</span>` : `<span class="note">${esc(diaryTxt(r))}${r.k === 'done' && r.it.rating ? ' · ' + '★'.repeat(r.it.rating) : ''}</span>`}</span></button>`).join('')}</div>`).join('')}</div>
+  ${days.length > show.length ? `<button class="btn sec wide" data-dmore="1">Mostrar mais dias</button>` : ''}`;
 }
 function loadImg(src){
   return new Promise(ok => { if(!src){ ok(null); return; } const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; setTimeout(() => ok(null), 6000); });
@@ -1068,6 +1396,7 @@ async function makeCard(kind){
     const k = [[S1.done.length, 'concluídos'], [S1.ep, 'episódios'], [S1.h, 'horas de jogo']];
     k.forEach(([n, l], i) => { const X = 70 + i*320; text(n, X, 400, 96, acc, fh, 800); text(l, X, 450, 34, ink, fb, 600); });
     if(S1.plats.length) text(`Plataforma do ano: ${S1.plats[0][0]}`, 70, 540, 40, ink, fb, 600, W - 140);
+    const gr = goalRows(y, S1); if(gr.length) text(gr.slice(0, 2).map(r => `Meta: ${r.have}/${r.g.target} ${r.label}`).join('  ·  '), 70, 595, 32, acc, fb, 700, W - 140);
     const top = S1.top.slice(0, 3); const pw = 300, ph = 450;
     text(top.length ? 'Os melhores' : 'Ainda sem concluídos neste ano', 70, 640, 40, mut, fb, 700);
     for(let i = 0; i < top.length; i++){ await drawPoster(top[i], 70 + i*(pw+20), 680, pw, ph); text(top[i].title, 70 + i*(pw+20), 1180, 30, ink, fb, 700, pw); if(top[i].rating) text('★'.repeat(top[i].rating), 70 + i*(pw+20), 1222, 30, '#f2b33d', fb, 700); }
@@ -1143,11 +1472,29 @@ function renderDice(){
       <button class="btn" data-go-it="${esc(it.id)}">${isGame(it) ? 'Vou jogar esse' : 'Vou ver esse'}</button>
       <button class="btn sec" data-info-it="${esc(it.id)}">Ver detalhes</button></div></div>` : ''}`;
 }
+$('#info').addEventListener('submit', e => {
+  e.preventDefault();
+  if(e.target.id === 'goalForm'){
+    const n = Math.round(+$('#gNum').value), k = $('#gKind').value; if(!(n > 0) || !GOALK[k]) return;
+    db.settings.goals = (db.settings.goals||[]).filter(g => !(g.y === ui.stats.y && g.kind === k)).concat({id: uid(), kind: k, target: n, y: ui.stats.y});
+    db.settings.goalsAt = Date.now(); save(); renderStats(); toast('Meta criada'); return;
+  }
+  if(e.target.id === 'noteForm'){
+    const it = db.items.find(i => i.id === ui.infoId); const x = ($('#noteTx').value||'').trim().slice(0, 500); if(!it || !x) return;
+    logEv(it.id, 'note', 1, x); it.updatedAt = Date.now(); ui.noteOpen = false; save(); renderInfo(); toast('Anotado no diário');
+  }
+});
 $('#info').addEventListener('click', e => {
   const t = e.target.closest('button'); if(!t) return;
   const ds = t.dataset, find = id => db.items.find(i => i.id === id);
   if(ds.close){ closeInfo(); return; }
   if(ds.pin){ const on = db.settings.heroId !== ds.pin; db.settings.heroId = on ? ds.pin : ''; save(); render(); renderInfo(); const it = find(ds.pin); toast(on ? `${it.title} fixado no destaque` : 'Destaque automático'); return; }
+  if(ds.stab){ ui.stats.tab = ds.stab; if(ui.stats.card) URL.revokeObjectURL(ui.stats.card.url); ui.stats.card = null; renderStats(); return; }
+  if(ds.dmore){ ui.stats.dn += 20; renderStats(); return; }
+  if(ds.gdel){ db.settings.goals = (db.settings.goals||[]).filter(g => g.id !== ds.gdel); db.settings.goalsAt = Date.now(); save(); renderStats(); toast('Meta removida'); return; }
+  if(ds.noteopen){ ui.noteOpen = true; renderInfo(); const el = $('#noteTx'); if(el) el.focus(); return; }
+  if(ds.notecancel){ ui.noteOpen = false; renderInfo(); return; }
+  if(ds.notedel){ const t0 = +ds.notedel; db.log = (db.log||[]).filter(e => !(e.k === 'note' && e.t === t0)); db.deleted = db.deleted || {}; db.deleted['note:' + t0] = Date.now(); save(); renderInfo(); toast('Anotação apagada'); return; }
   if(ds.sy){ ui.stats.y = +ds.sy; if(ui.stats.card) URL.revokeObjectURL(ui.stats.card.url); ui.stats.card = null; renderStats(); return; }
   if(ds.card){ buildCard(ds.card); return; }
   if(ds.cshare){ shareCard(false); return; }
@@ -1410,7 +1757,7 @@ async function fromTmdb(r){
   const d = await tmdb(`/${r.mt}/${r.id}`, {append_to_response:'watch/providers'});
   const wp = d['watch/providers'] && d['watch/providers'].results && d['watch/providers'].results.BR;
   const prov = normProv(wp && wp.flatrate);
-  if(r.mt === 'movie') return newItem({type:'filme', title:d.title, original:d.original_title, year:(d.release_date||'').slice(0,4), poster:d.poster_path?IMG+d.poster_path:r.poster, source:'tmdb', sourceId:r.sourceId, _prov:prov});
+  if(r.mt === 'movie') return newItem({type:'filme', title:d.title, original:d.original_title, year:(d.release_date||'').slice(0,4), release:(r.date && r.date.length === 10 ? r.date : d.release_date)||'', poster:d.poster_path?IMG+d.poster_path:r.poster, source:'tmdb', sourceId:r.sourceId, _prov:prov});
   const anime = (d.genres||[]).some(g=>g.id===16) && d.original_language==='ja';
   return newItem({type:anime?'anime':'serie', title:d.name, original:d.original_name, year:(d.first_air_date||'').slice(0,4), poster:d.poster_path?IMG+d.poster_path:r.poster,
     source:'tmdb', sourceId:r.sourceId, seasons:tvSeasons(d), airing:tvAiring(d), _prov:prov});
@@ -1576,42 +1923,124 @@ function mergeRemote(rem){
   const before = JSON.stringify(db.items.map(i => [i.id, i.updatedAt]).sort());
   db.items = [...map.values()].filter(it => !(del[it.id] && del[it.id] >= (it.updatedAt||0)));
   db.deleted = del;
-  const seen = new Set(); db.log = [...(rem.log||[]), ...(db.log||[])].filter(e => { const k = e.t + e.id + e.k; if(seen.has(k)) return false; seen.add(k); return true; }).sort((a,b) => a.t - b.t).slice(-6000);
+  const seen = new Set(); db.log = trimLog([...(rem.log||[]), ...(db.log||[])].filter(e => { const k = e.t + e.id + e.k; if(seen.has(k) || (e.k === 'note' && del['note:' + e.t])) return false; seen.add(k); return true; }).sort((a,b) => a.t - b.t));
   const rs = rem.settings || {};
   ['platforms','gamePlatforms','dupOk'].forEach(k => { if(Array.isArray(rs[k])) db.settings[k] = [...new Set([...(db.settings[k]||[]), ...rs[k]])]; });
+  if((rs.goalsAt||0) > (db.settings.goalsAt||0)){ db.settings.goals = rs.goals || []; db.settings.goalsAt = rs.goalsAt; }
   if(rs.logStart && (!db.settings.logStart || rs.logStart < db.settings.logStart)) db.settings.logStart = rs.logStart;
   return before === JSON.stringify(db.items.map(i => [i.id, i.updatedAt]).sort()) ? 0 : 1;
 }
+const PFILE = 'minha-lista-perfis.json';
+const GF = (id = PM.cur) => id === 'main' ? GFILE : `minha-lista-${id}.json`;
+const metaPayload = () => JSON.stringify({app:'minha-lista', profiles: PM.profiles, gone: PM.gone || {}, at: PM.at || 0});
+function mergeMeta(rm){
+  if(!rm || !Array.isArray(rm.profiles)) return false;
+  const before = JSON.stringify(PM.profiles);
+  const gone = Object.assign({}, rm.gone || {}, PM.gone || {});
+  const newer = (rm.at || 0) > (PM.at || 0);
+  const map = new Map(PM.profiles.map(p => [p.id, p]));
+  rm.profiles.forEach(p => { if(!map.has(p.id) || newer) map.set(p.id, Object.assign({}, map.get(p.id), p)); });
+  PM.profiles = [...map.values()].filter(p => p.id === 'main' || !gone[p.id]);
+  PM.gone = gone; if(newer) PM.at = rm.at;
+  if(!PM.profiles.some(p => p.id === PM.cur)) PM.cur = 'main';
+  saveMeta();
+  return before !== JSON.stringify(PM.profiles);
+}
 async function findGist(){
   const list = await gh('/gists?per_page=100');
-  const g = list.find(x => x.files && x.files[GFILE]);
+  const g = list.find(x => x.files && (x.files[GFILE] || x.files[PFILE]));
   if(g) return g.id;
-  const made = await gh('/gists', {method:'POST', body: JSON.stringify({description:'Minha Lista (sincronização do app)', public:false, files:{[GFILE]:{content: payload()}}})});
+  const made = await gh('/gists', {method:'POST', body: JSON.stringify({description:'Minha Lista (sincronização do app)', public:false, files:{[GF()]:{content: payload()}, [PFILE]:{content: metaPayload()}}})});
   return made.id;
 }
+async function readGistFile(f){ if(!f) return null; let txt = f.content; if(f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text(); try{ return JSON.parse(txt); }catch(e){ return null; } }
 async function syncNow(manual){
   if(!db.settings.syncToken || syncing) return;
   syncing = true; ui.syncMsg = 'Sincronizando…'; if(ui.view === 'ajustes') render();
   try{
     if(!db.settings.gistId) db.settings.gistId = await findGist();
     const g = await gh('/gists/' + db.settings.gistId);
-    const f = g.files && g.files[GFILE];
-    let rem = null;
-    if(f){ let txt = f.content; if(f.truncated && f.raw_url) txt = await (await fetch(f.raw_url)).text(); try{ rem = JSON.parse(txt); }catch(e){} }
-    const changed = mergeRemote(rem);
-    await gh('/gists/' + db.settings.gistId, {method:'PATCH', body: JSON.stringify({files:{[GFILE]:{content: payload()}}})});
+    const files = g.files || {};
+    const profChanged = mergeMeta(await readGistFile(files[PFILE]));
+    const rem = await readGistFile(files[GF()]);
+    const changed = mergeRemote(rem) || profChanged;
+    const out = {[GF()]:{content: payload()}, [PFILE]:{content: metaPayload()}};
+    Object.keys(PM.gone || {}).forEach(id => { if(files[GF(id)]) out[GF(id)] = null; });
+    await gh('/gists/' + db.settings.gistId, {method:'PATCH', body: JSON.stringify({files: out})});
     db.settings.lastSync = Date.now(); ui.syncMsg = '';
     saveLocal(); render(); if(ui.infoId) renderInfo();
     if(manual) toast(changed ? 'Sincronizado: lista atualizada' : 'Sincronizado');
   }catch(e){ ui.syncMsg = e.message; if(manual) toast(e.message); if(ui.view === 'ajustes') render(); }
   syncing = false;
 }
+/* ---------- trocar de perfil ---------- */
+const sleep = ms => new Promise(ok => setTimeout(ok, ms));
+async function readProfile(id){
+  let d = load(id);
+  try{ const s = shape(await IDB.get(IK(id))); if(s && s.savedAt >= (d.savedAt||0)) d = s; }catch(e){}
+  return d;
+}
+function initDb(){
+  if(!db.settings.logStart){ db.settings.logStart = Date.now(); saveLocal(); }
+  if(!db.settings.cinemaAdded){ if(!db.settings.platforms.includes('Cinema')) db.settings.platforms.unshift('Cinema'); db.settings.cinemaAdded = true; saveLocal(); }
+}
+async function switchProfile(id){
+  if(id === PM.cur || !PM.profiles.some(p => p.id === id)) return;
+  for(let i = 0; syncing && i < 100; i++) await sleep(100);
+  const pending = !!syncTimer; clearTimeout(syncTimer); syncTimer = null;
+  if(pending && db.settings.syncToken){ await syncNow(false); }
+  clearTimeout(saveTimer); saveTimer = null;
+  try{ await writeNow(); }catch(e){}
+  const keep = Object.fromEntries(SHARED.map(k => [k, db.settings[k]]));
+  const look = {skin: db.settings.skin, platforms: db.settings.platforms, gamePlatforms: db.settings.gamePlatforms};
+  PM.cur = id; saveMeta();
+  db = await readProfile(id);
+  const fresh = !db.savedAt && !db.items.length;
+  if(fresh) Object.assign(db.settings, look, {cinemaAdded: true});
+  Object.assign(db.settings, keep);
+  initDb(); if(fresh) saveLocal();
+  closePick(); closeInfo && $('#info').classList.contains('open') && closeInfo();
+  Object.assign(ui, {view: db.items.some(i => i.status === 'assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', q:'', infoId:null});
+  $('#q').value = '';
+  applySkin(); render(); window.scrollTo(0, 0);
+  toast(`Perfil: ${curProf().name}`);
+  if(db.settings.syncToken) syncNow(false);
+}
+function profBadge(){
+  const b = $('#profBtn'); if(!b) return;
+  b.hidden = PM.profiles.length < 2; b.textContent = curProf().name;
+}
+function openProfPick(){
+  pickFn = null;
+  $('#pick').innerHTML = `<div class="box"><b class="hf">Trocar de perfil</b><span class="note">Cada perfil tem a própria lista.</span>
+    <div class="opts">${PM.profiles.map(p => `<button class="btn ${p.id === PM.cur ? '' : 'sec'}" data-prof="${esc(p.id)}">${esc(p.name)}${p.id === PM.cur ? ' · em uso' : ''}</button>`).join('')}</div>
+    <button class="btn sec wide" data-profman="1">${PM.profiles.length < 2 ? 'Criar perfil' : 'Gerenciar perfis'}</button></div>`;
+  $('#pick').classList.add('open');
+}
+function addProfile(name){
+  name = String(name||'').trim().slice(0, 24); if(!name){ toast('Dê um nome ao perfil'); return; }
+  if(PM.profiles.some(p => norm(p.name) === norm(name))){ toast('Já existe um perfil com esse nome'); return; }
+  PM.profiles.push({id: uid(), name}); PM.at = Date.now(); saveMeta(); scheduleSync(); render(); profBadge();
+  toast(`Perfil "${name}" criado. Toque no nome do app para trocar.`);
+}
+async function delProfile(id){
+  if(id === 'main') return;
+  if(PM.cur === id) await switchProfile('main');
+  PM.profiles = PM.profiles.filter(p => p.id !== id); PM.gone[id] = Date.now(); PM.at = Date.now(); saveMeta();
+  try{ localStorage.removeItem(LK(id)); await IDB.del(IK(id)); }catch(e){}
+  ui.prDel = null; scheduleSync(); render(); profBadge(); toast('Perfil apagado');
+}
+
 function scheduleSync(){ if(!db.settings.syncToken) return; clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 12000); }
 
 /* ---------- eventos ---------- */
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; ui.view = b.dataset.v; render(); window.scrollTo(0,0); });
 $('#q').addEventListener('input', e => { ui.q = e.target.value.trim(); render(); });
 $('#diceBtn').addEventListener('click', () => openDice());
+$('#micBtn').addEventListener('click', () => startVoice());
+$('#brand').addEventListener('click', () => openProfPick());
+$('#profBtn').addEventListener('click', () => openProfPick());
+$('#voice').addEventListener('click', e => { if(e.target.closest('[data-vstop]') || e.target.id === 'voice'){ if(rec) try{ rec.abort(); }catch(x){} $('#voice').classList.remove('open'); } });
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && db.settings.syncToken && Date.now() - (db.settings.lastSync||0) > 60000) syncNow(false); });
 $('#skinBtn').addEventListener('click', () => { const i = SKIN_ORDER.indexOf(db.settings.skin); setSkin(SKIN_ORDER[(i+1) % SKIN_ORDER.length]); });
 
@@ -1635,6 +2064,11 @@ $('#main').addEventListener('click', async e => {
   if(ds.stats){ openStats(); return; }
   if(ds.syncon){ const v = ($('#syncTok').value||'').trim(); if(!v){ toast('Cole o token'); return; } db.settings.syncToken = v; db.settings.gistId = ''; saveLocal(); syncNow(true); return; }
   if(ds.syncnow){ syncNow(true); return; }
+  if(ds.pradd){ addProfile($('#prNew').value); return; }
+  if(ds.pruse){ switchProfile(ds.pruse); return; }
+  if(ds.prren){ ui.prRen = ds.prren; ui.prDel = null; render(); const el = $('#prRenIn'); if(el){ el.focus(); el.select(); } return; }
+  if(ds.prsave){ const v = ($('#prRenIn').value||'').trim().slice(0, 24); const p = PM.profiles.find(x => x.id === ds.prsave); if(p && v){ p.name = v; PM.at = Date.now(); saveMeta(); scheduleSync(); } ui.prRen = null; render(); profBadge(); return; }
+  if(ds.prdel){ if(ui.prDel === ds.prdel) delProfile(ds.prdel); else { ui.prDel = ds.prdel; render(); } return; }
   if(ds.syncoff){ db.settings.syncToken = ''; db.settings.gistId = ''; db.settings.lastSync = 0; ui.syncMsg = ''; saveLocal(); render(); toast('Desconectado. A lista continua neste aparelho.'); return; }
   if(ds.dupes){ ui.infoId = null; ui.dice = null; ui.pv = null; ui.dupView = true; renderDupes(); $('#info').classList.add('open'); document.body.style.overflow = 'hidden'; return; }
   if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); }
@@ -1646,6 +2080,8 @@ $('#main').addEventListener('click', async e => {
   else if(ds.go){ ui.view = ds.go; render(); }
   else if(ds.skin){ setSkin(ds.skin); }
   else if(ds.heroswap){ openHeroPick(); }
+  else if(ds.ics){ exportIcs(); }
+  else if(ds.cover){ db.settings.coverColor = db.settings.coverColor === false; save(); render(); }
   else if(ds.dice){ openDice(); }
   else if(ds.catswap){ const it = find(ds.catswap); if(it && it.cat){ const undo = snapshot(it); const to = it.cat.now[0]; it.platform = to; it.cat = {has:true, now: it.cat.now}; it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: agora em ${to}`, undo); } }
   else if(ds.catok){ const it = find(ds.catok); if(it && it.cat){ it.catOk = JSON.stringify(it.cat.now); it.updatedAt = Date.now(); save(); render(); } }
@@ -1741,18 +2177,19 @@ $('#toast').addEventListener('click', e => { if(e.target.id === 'undoBtn' && und
 
 (async () => {
   try{
-    const saved = await IDB.get('db');
-    if(saved && Array.isArray(saved.items) && (saved.savedAt||0) >= (db.savedAt||0)) db = {items:saved.items, settings:Object.assign(blank().settings, saved.settings), savedAt:saved.savedAt||0, deleted:saved.deleted||{}, log:saved.log||[]};
+    const saved = shape(await IDB.get(IK()));
+    if(saved && saved.savedAt >= (db.savedAt||0)) db = saved;
     else if(db.items.length) save();
   }catch(e){}
-  if(!db.settings.logStart){ db.settings.logStart = Date.now(); save(); }
-  if(!db.settings.cinemaAdded){ if(!db.settings.platforms.includes('Cinema')) db.settings.platforms.unshift('Cinema'); db.settings.cinemaAdded = true; save(); }
+  if(PM.cur !== 'main' && !db.settings.syncToken){ try{ const m = shape(await IDB.get('db')) || load('main'); SHARED.forEach(k => { if(m.settings[k]) db.settings[k] = m.settings[k]; }); }catch(e){} }
+  initDb();
   ui.view = db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista';
   applySkin();
-  if(!handleShare()) render();
+  if(!handleShare() && !handleAct()) render();
   initBack();
   if(db.settings.syncToken) syncNow(false);
   if(Date.now() - (db.settings.lastRefresh||0) > 6*3600e3 && db.items.length) refreshAll(false);
 })();
+function _state(){ return {db, ui, PM, switchProfile, syncNow}; }
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
