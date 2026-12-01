@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
-const APP_V = '15';
+const APP_V = '16';
 const APP_DATE = '01/12/2026';
 const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
 const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
@@ -613,7 +613,7 @@ async function exAdd(r, btn){
 
 /* ---------- abrir na plataforma ---------- */
 const OPEN = {'Netflix':'https://www.netflix.com/search?q=', 'Prime Video':'https://www.primevideo.com/search?phrase=', 'Disney+':'https://www.disneyplus.com/search?q=',
-  'Max':'https://play.max.com/search?q=', 'Crunchyroll':'https://www.crunchyroll.com/search?q=', 'Globoplay':'https://globoplay.globo.com/busca/?q=',
+  'Max':'https://play.hbomax.com/search?q=', 'HBO Max':'https://play.hbomax.com/search?q=', 'Crunchyroll':'https://www.crunchyroll.com/search?q=', 'Globoplay':'https://globoplay.globo.com/busca/?q=',
   'Apple TV+':'https://tv.apple.com/br/search?term=', 'Paramount+':'https://www.paramountplus.com/br/search/?q=', 'YouTube':'https://www.youtube.com/results?search_query=',
   'PC (Steam)':'https://store.steampowered.com/search/?term=', 'PS5':'https://store.playstation.com/pt-br/search/', 'PS4':'https://store.playstation.com/pt-br/search/',
   'Xbox Series':'https://www.xbox.com/pt-BR/search?q=', 'Xbox One':'https://www.xbox.com/pt-BR/search?q=', 'PC (Game Pass)':'https://www.xbox.com/pt-BR/search?q=',
@@ -624,7 +624,17 @@ function openUrl(it){
   const q = it.platform === 'Cinema' ? `${it.title} ingressos cinema` : it.title;
   return base + encodeURIComponent(q);
 }
-function openBtn(it, cls){ const u = openUrl(it); return u ? `<a class="btn sec ${cls||''}" href="${esc(u)}" target="_blank" rel="noopener">${it.platform === 'Cinema' ? 'Ver sessões' : 'Abrir na ' + esc(it.platform)}</a>` : ''; }
+/* no Android, abre o app da plataforma (se estiver instalado) em vez do navegador; sem o app, cai no site */
+const APP_PKG = {'Netflix':'com.netflix.mediaclient', 'Prime Video':'com.amazon.avod.thirdpartyclient', 'Disney+':'com.disney.disneyplus',
+  'Max':'com.wbd.stream', 'HBO Max':'com.wbd.stream', 'Crunchyroll':'com.crunchyroll.crunchyroid', 'Globoplay':'com.globo.globotv',
+  'YouTube':'com.google.android.youtube', 'Paramount+':'com.cbs.ott', 'PC (Steam)':'com.valvesoftware.android.steam.community'};
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+function appUrl(it, web){
+  const pkg = APP_PKG[it.platform]; if(!IS_ANDROID || !pkg || !web) return '';
+  const u = new URL(web);
+  return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;package=${pkg};action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(web)};end`;
+}
+function openBtn(it, cls){ const u = openUrl(it), a = appUrl(it, u); return u ? `<a class="btn sec ${cls||''}" href="${esc(a || u)}" ${a ? '' : 'target="_blank" rel="noopener"'}>${it.platform === 'Cinema' ? 'Ver sessões' : (isGame(it) ? 'Abrir ' : 'Continuar ') + (/^(Netflix|Crunchyroll|PC \(Steam\)|PC \(Epic\))$/.test(it.platform) ? 'na ' : 'no ') + esc(it.platform.replace(/^PC \((.+)\)$/, '$1'))}</a>` : ''; }
 
 /* ---------- próximo episódio com nome (sem sinopse) ---------- */
 const epBusy = new Set();
