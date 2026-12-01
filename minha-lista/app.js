@@ -1326,7 +1326,7 @@ function renderStats(){
   const mmax = Math.max(1, ...S1.months.map(m => m.ep + m.h + m.done));
   const start = db.settings.logStart ? new Date(db.settings.logStart).toLocaleDateString('pt-BR') : '';
   $('#info').innerHTML = `<div class="shead"><b class="hf">Estatísticas</b><button class="ibtn" data-close="1" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="seg">${[['num','Números'],['diario','Diário'],['metas','Metas']].map(([k, n]) => `<button class="${st.tab === k ? 'on' : ''}" data-stab="${k}" aria-pressed="${st.tab === k}">${n}</button>`).join('')}</div>
+  <div class="stabs">${[['num','Números'],['diario','Diário'],['metas','Metas']].map(([k, n]) => `<button class="${st.tab === k ? 'on' : ''}" data-stab="${k}" aria-pressed="${st.tab === k}">${n}</button>`).join('')}</div>
   <div class="chips">${years.map(v => `<button class="chip ${v===y?'on':''}" data-sy="${v}">${v}</button>`).join('')}</div>
   ${st.tab === 'diario' ? diaryHtml(y) : st.tab === 'metas' ? goalsHtml(y, S1) : `
   ${goalRows(y, S1).length ? `<div class="glist">${goalRows(y, S1).map(goalBar).join('')}</div>` : ''}

@@ -497,9 +497,9 @@ h2 small .linkbtn{font-size:13px}
 .pra{display:flex;gap:6px;flex-wrap:wrap}
 .pra .btn{padding:8px 12px;font-size:13px}
 .btn.danger{background:#d93a3a;color:#fff;border-color:#d93a3a}
-.seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(127,127,127,.15);margin:4px 0 12px}
-.seg button{flex:1;border:0;background:transparent;color:inherit;font:700 14px/1 var(--fb);padding:10px 8px;border-radius:999px;cursor:pointer}
-.seg button.on{background:var(--acc);color:var(--accInk)}
+.stabs{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(127,127,127,.15);margin:4px 0 12px}
+.stabs button{flex:1;border:0;background:transparent;color:inherit;font:700 14px/1 var(--fb);padding:10px 8px;border-radius:999px;cursor:pointer}
+.stabs button.on{background:var(--acc);color:var(--accInk)}
 .goal{padding:12px 0}
 .goal .track{margin:8px 0 6px}
 .goal .note{font-size:13px}
