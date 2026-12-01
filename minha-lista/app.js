@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
-const APP_V = '16';
+const APP_V = '17';
 const APP_DATE = '01/12/2026';
 const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
 const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
@@ -619,7 +619,37 @@ const OPEN = {'Netflix':'https://www.netflix.com/search?q=', 'Prime Video':'http
   'Xbox Series':'https://www.xbox.com/pt-BR/search?q=', 'Xbox One':'https://www.xbox.com/pt-BR/search?q=', 'PC (Game Pass)':'https://www.xbox.com/pt-BR/search?q=',
   'Nintendo Switch':'https://www.nintendo.com/pt-br/search/#q=', 'Nintendo Switch 2':'https://www.nintendo.com/pt-br/search/#q=', 'PC (Epic)':'https://store.epicgames.com/pt-BR/browse?q=',
   'Cinema':'https://www.google.com/search?q='};
+/* link direto do título na plataforma: Wikidata (pelo id do TMDB) e AniList guardam a página do título em cada serviço */
+const DEEP_HOST = {'Netflix':/netflix\.com/, 'Prime Video':/primevideo\.com|amazon\.com/, 'Disney+':/disneyplus\.com/, 'Max':/hbomax\.com|max\.com/, 'HBO Max':/hbomax\.com|max\.com/,
+  'Crunchyroll':/crunchyroll\.com/, 'Globoplay':/globoplay/, 'Paramount+':/paramountplus\.com/};
+const deepBusy = new Set();
+async function ensureDeep(it){
+  if(!DEEP_HOST[it.platform] || deepBusy.has(it.id)) return;
+  if(it.deep && Date.now() - it.deep.at < 14*864e5) return;
+  const tm = it.source === 'tmdb' && /^(tv|movie)\/(\d+)$/.exec(it.sourceId || '');
+  if(!tm && it.source !== 'anilist') return;
+  deepBusy.add(it.id);
+  let links = [];
+  try{
+    if(tm){
+      const q = `SELECT ?u WHERE { ?x wdt:${tm[1] === 'tv' ? 'P4983' : 'P4947'} "${tm[2]}". ?x ?d ?i. ?p wikibase:directClaim ?d; wdt:P1630 ?f.
+        FILTER(REGEX(STR(?f), "netflix|primevideo|disneyplus|hbomax|max.com|crunchyroll|globoplay|paramountplus"))
+        BIND(CONCAT(STRBEFORE(STR(?f), "$1"), STR(?i), STRAFTER(STR(?f), "$1")) AS ?u) } LIMIT 40`;
+      const u = new URL('https://query.wikidata.org/sparql'); u.searchParams.set('query', q); u.searchParams.set('format', 'json');
+      const res = await fetch(u, {headers:{Accept:'application/sparql-results+json'}});
+      if(res.ok){ const d = await res.json(); links = ((d.results && d.results.bindings) || []).map(x => x.u && x.u.value).filter(v => /^https:\/\//.test(v || '')); }
+    } else {
+      const d = await anilist('query($id:Int){Media(id:$id){externalLinks{url}}}', {id: +it.sourceId});
+      links = ((d.Media && d.Media.externalLinks) || []).map(x => x.url).filter(v => /^https?:\/\//.test(v || '')).map(v => v.replace(/^http:/, 'https:'));
+    }
+    it.deep = {at: Date.now(), links: [...new Set(links)]};
+  }catch(e){ it.deep = {at: Date.now() - 13*864e5, links: (it.deep && it.deep.links) || []}; }
+  deepBusy.delete(it.id); saveLocal();
+  if(ui.view === 'assistindo') render(); if(ui.infoId === it.id) renderInfo();
+}
+const deepUrl = it => { const re = DEEP_HOST[it.platform]; return re && it.deep ? (it.deep.links || []).find(u => re.test(new URL(u).host)) || '' : ''; };
 function openUrl(it){
+  const deep = deepUrl(it); if(deep) return deep;
   const base = OPEN[it.platform]; if(!base) return '';
   const q = it.platform === 'Cinema' ? `${it.title} ingressos cinema` : it.title;
   return base + encodeURIComponent(q);
@@ -634,7 +664,16 @@ function appUrl(it, web){
   const u = new URL(web);
   return `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=https;package=${pkg};action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(web)};end`;
 }
-function openBtn(it, cls){ const u = openUrl(it), a = appUrl(it, u); return u ? `<a class="btn sec ${cls||''}" href="${esc(a || u)}" ${a ? '' : 'target="_blank" rel="noopener"'}>${it.platform === 'Cinema' ? 'Ver sessões' : (isGame(it) ? 'Abrir ' : 'Continuar ') + (/^(Netflix|Crunchyroll|PC \(Steam\)|PC \(Epic\))$/.test(it.platform) ? 'na ' : 'no ') + esc(it.platform.replace(/^PC \((.+)\)$/, '$1'))}</a>` : ''; }
+function openBtn(it, cls, short){
+  ensureDeep(it);
+  const u = openUrl(it); if(!u) return '';
+  const deep = !!deepUrl(it) || it.platform === 'PC (Steam)';
+  const a = deep ? appUrl(it, u) : '';
+  const name = it.platform.replace(/^PC \((.+)\)$/, '$1');
+  const prep = /^(Netflix|Crunchyroll|PC \(Steam\)|PC \(Epic\))$/.test(it.platform) ? 'na ' : 'no ';
+  const label = it.platform === 'Cinema' ? 'Ver sessões' : short ? (deep ? '▶ ' : 'Buscar: ') + name : (deep ? (isGame(it) ? 'Abrir ' : 'Continuar ') : 'Buscar ') + prep + name;
+  return `<a class="btn sec ${cls||''}" href="${esc(a || u)}" ${a ? '' : 'target="_blank" rel="noopener"'}>${esc(label)}</a>`;
+}
 
 /* ---------- próximo episódio com nome (sem sinopse) ---------- */
 const epBusy = new Set();
@@ -673,7 +712,7 @@ function nextEpTxt(it){
 }
 function heroExtras(it){
   ensureEp(it);
-  const nx = nextEpTxt(it), ob = openBtn(it, 'hx');
+  const nx = nextEpTxt(it), ob = openBtn(it, 'hx', true);
   if(!nx && !ob) return '';
   return `<div class="herox">${nx ? `<span class="nxt">${esc(nx)}</span>` : ''}${ob}</div>`;
 }
