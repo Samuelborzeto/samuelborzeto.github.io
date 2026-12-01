@@ -1,4 +1,4 @@
-const V = 'minha-lista-v11';
+const V = 'minha-lista-v12';
 const IMG = 'minha-lista-capas';
 const FONTS = 'minha-lista-fontes';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];

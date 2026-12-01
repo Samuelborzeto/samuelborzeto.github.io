@@ -456,3 +456,18 @@ span.chip{display:inline-flex;align-items:center}
 .sbar .sv{text-align:right;font-weight:700}
 .cardprev{margin-top:12px}
 .cardprev img{width:100%;border-radius:var(--r);display:block;box-shadow:var(--shadow)}
+.hero-c,.hero-l,.hero-m{position:relative}
+.heroswap{position:absolute;top:8px;right:8px;z-index:4;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 12px var(--fb);backdrop-filter:blur(6px)}
+.heroswap svg{width:16px;height:16px}
+.hero-c .heroswap{top:14px;right:16px}
+.hero-l .heroswap{top:-14px;right:10px;background:#14141a;color:#ffd400;border-radius:6px}
+.hero-m .heroswap{top:-10px;right:-4px;border-radius:0;background:#111;color:#ffe14d;border:2px solid #111}
+[data-skin=pixel] .heroswap{border-radius:0;background:#000;color:#f8b800;border:2px solid #fff;font-family:var(--fb);font-size:15px}
+[data-skin=rpg] .heroswap{background:#10206a;color:#ffd75e;border:2px solid #e8e8ff;border-radius:8px}
+.hlist{max-height:52vh;overflow-y:auto;margin-top:6px}
+.hopt{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;border-radius:var(--rs);padding:8px;color:inherit;text-align:left}
+.hopt.on{background:var(--s2);outline:2px solid var(--acc)}
+[data-skin=locadora] .hopt.on{background:#eef1ff}
+.hopt .poster{width:42px;flex:none}
+.hopt b{display:block;line-height:1.2}
+.hauto{width:42px;height:42px;flex:none;border-radius:var(--rs);display:grid;place-items:center;background:var(--acc);color:var(--accInk);font-weight:800;font-size:12px}

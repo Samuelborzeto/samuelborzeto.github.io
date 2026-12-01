@@ -177,9 +177,9 @@ function heroBtn(it, cls){
 }
 function heroCinema(it){
   const p = prog(it), a = airTxt(it);
-  return `<section class="hero-c" style="--g1:hsl(${hash(it.title)%360} 45% 32%)"><div class="glow"></div><div class="in">
+  return `<section class="hero-c" style="--g1:hsl(${hash(it.title)%360} 45% 32%)"><div class="glow"></div><button class="heroswap" data-heroswap="1" aria-label="Trocar o destaque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></svg><span>${db.settings.heroId === it.id ? 'Fixado' : 'Trocar'}</span></button><div class="in">
     <div class="top"><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}</button>
-      <div><div class="kick">${esc((isGame(it) ? S().kickG : S().kick).toUpperCase())}</div><h3>${esc(it.title)}</h3><div class="meta">${esc(meta(it))}</div></div></div>
+      <div><div class="kick">${esc((it.status !== 'assistindo' ? sname(it) : isGame(it) ? S().kickG : S().kick).toUpperCase())}</div><h3>${esc(it.title)}</h3><div class="meta">${esc(meta(it))}</div></div></div>
     ${p ? `<div><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div>
       <div class="track" style="margin-top:8px"><i style="width:${Math.round((p.eps?p.spct:p.pct)*100)}%"></i></div></div>` : ''}
     ${a ? `<div class="air">${esc(a)}</div>` : ''}
@@ -191,8 +191,8 @@ function heroLocadora(it){
   const segs = n ? `<div class="segs" aria-label="${p.watched} de ${p.eps} episódios">${Array.from({length:n},(_,i)=>`<span class="${i<p.watched?'on':''}"></span>`).join('')}</div>`
     : p ? `<div class="track" style="background:#dfe3f3"><i style="width:${Math.round(p.pct*100)}%;background:#1d3fbf"></i></div>` : '';
   const stk = it.airing && a ? 'LANÇAMENTO' : (it.rating >= 5 ? 'CLÁSSICO' : '');
-  return `<span class="label hf">${esc(isGame(it) ? S().kickG : S().kick)}</span>
-  <section class="hero-l"><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}${stk?`<span class="sticker">${stk}</span>`:''}</button>
+  return `<span class="label hf">${esc(it.status !== 'assistindo' ? sname(it) : isGame(it) ? S().kickG : S().kick)}</span>
+  <section class="hero-l"><button class="heroswap" data-heroswap="1" aria-label="Trocar o destaque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></svg><span>${db.settings.heroId === it.id ? 'Fixado' : 'Trocar'}</span></button><button class="card poster" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}">${poster(it)}${stk?`<span class="sticker">${stk}</span>`:''}</button>
     <div class="info"><h3>${esc(it.title)}</h3><span class="meta">${esc(meta(it))}</span>
       ${p ? `<b style="font-size:15px">${esc(p.label)}</b>${segs}` : ''}
       ${a ? `<span class="air" style="font-size:12px;font-weight:700">${esc(a)}</span>` : ''}
@@ -203,7 +203,7 @@ function heroManga(it){
   const bubble = p && p.game ? `Jogando!<br>${p.watched}h` : p ? (p.eps ? `Episódio ${p.watched}!<br>Faltam ${Math.max(0,p.eps-p.watched)}` : `Episódio ${p.watched}!`) : `${esc(sname(it))}!`;
   const num = p && p.game ? (it.pct ? `${Math.min(100,+it.pct)}%` : `${p.watched}h`) : p ? (p.eps ? `${p.watched}/${p.eps}` : `${p.watched}`) : esc((TNAME[it.type]||'').toUpperCase());
   const red = a ? `<span class="sm">PRÓXIMO</span><b>${esc(a.toUpperCase())}</b>` : `<span class="sm">${esc((it.platform||'SEM PLATAFORMA').toUpperCase())}</span><b>${esc(sname(it).toUpperCase())}</b>`;
-  return `<section class="hero-m">
+  return `<section class="hero-m"><button class="heroswap" data-heroswap="1" aria-label="Trocar o destaque"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h13a4 4 0 0 1 4 4M17 20l4-4-4-4M21 16H8a4 4 0 0 1-4-4"/></svg><span>${db.settings.heroId === it.id ? 'Fixado' : 'Trocar'}</span></button>
     <button class="p1" data-open="${esc(it.id)}" aria-label="Abrir ${esc(it.title)}"><span class="poster">${poster(it)}</span><b>${esc(it.title)}</b></button>
     <div class="p2"><div class="bubble">${bubble}</div><div><div class="sm">${p && p.multi ? 'TEMPORADA '+(p.cur+1) : esc((TNAME[it.type]||'').toUpperCase())}</div><div class="num">${num}</div></div></div>
     <div class="p3">${red}</div>
@@ -236,10 +236,12 @@ function vWatching(){
   const pz = db.items.filter(i => i.status === 'pausado').sort(by);
   const gone = db.items.filter(i => ['quero','assistindo','pausado'].includes(i.status) && catGone(i));
   const soon = db.items.filter(i => i.status !== 'concluido' && i.status !== 'largado' && i.airing && i.airing.at > Date.now() - 864e5 && i.airing.at < Date.now() + 7*864e5).sort((a,b)=>a.airing.at-b.airing.at);
+  const pinned = db.settings.heroId && db.items.find(i => i.id === db.settings.heroId && !['concluido','platinado','largado'].includes(i.status));
+  if(pinned){ const rm = x => x.id !== pinned.id; w.splice(0, w.length, pinned, ...w.filter(rm)); pz.splice(0, pz.length, ...pz.filter(rm)); }
   if(!w.length && !pz.length && nextUp()) { const nx = nextUp(); return `<h2 class="hf">Próximo da fila</h2><div class="upnext"><button class="card poster" data-open="${esc(nx.id)}" aria-label="Abrir ${esc(nx.title)}">${poster(nx)}</button><div class="info"><div class="t">${esc(nx.title)}</div><div class="meta">${esc(meta(nx))}</div></div><button class="btn" data-start="${esc(nx.id)}">${isGame(nx) ? 'Jogar' : 'Começar'}</button></div>` + backupBanner(); }
   if(!w.length && !pz.length) return backupBanner() + `<div class="empty"><b class="hf">Nada em andamento</b>Abra um título da lista e marque "Assistindo" (ou "Jogando"), ou adicione um novo no botão +.${db.items.length ? '<br><br><button class="btn" data-dice="1">O que eu vejo hoje?</button>' : ''}</div>`;
   const skin = db.settings.skin;
-  const [hero, ...rest] = w;
+  const [hero, ...rest] = w.length ? w : [pz.shift()].filter(Boolean);
   const hk = (SKINS[skin] && SKINS[skin].hero) || skin;
   let html = hero ? (hk === 'locadora' ? heroLocadora(hero) : hk === 'manga' ? heroManga(hero) : heroCinema(hero)) : '';
   const list = arr => skin === 'locadora' ? arr.map(spine).join('') : `<div class="row-scroll">${arr.map(miniCard).join('')}</div>`;
@@ -578,6 +580,24 @@ async function exAdd(r, btn){
   }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
 }
 
+/* ---------- escolher o destaque ---------- */
+function openHeroPick(){
+  const cand = db.items.filter(i => ['assistindo','pausado','quero'].includes(i.status))
+    .sort((a,b) => (['assistindo','pausado','quero'].indexOf(a.status) - ['assistindo','pausado','quero'].indexOf(b.status)) || (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 40);
+  const cur = db.settings.heroId;
+  pickFn = null;
+  $('#pick').innerHTML = `<div class="box"><b class="hf">Destaque da tela inicial</b>
+    <button class="hopt ${!cur ? 'on' : ''}" data-hero=""><span class="hauto">Auto</span><span><b>Automático</b><span class="note">Mostra o último que você mexeu</span></span></button>
+    <div class="hlist">${cand.map(it => `<button class="hopt ${cur === it.id ? 'on' : ''}" data-hero="${esc(it.id)}"><span class="poster">${poster(it)}</span><span><b>${esc(it.title)}</b><span class="note">${esc([sname(it), prog(it) && prog(it).label].filter(Boolean).join(' · '))}</span></span></button>`).join('')}</div>
+    <button class="btn sec wide" data-pcancel="1" style="margin-top:10px">Fechar</button></div>`;
+  $('#pick').classList.add('open');
+}
+function setHero(id){
+  db.settings.heroId = id || ''; save(); closePick(); render(); window.scrollTo(0,0);
+  const it = id && db.items.find(i => i.id === id);
+  toast(it ? `${it.title} fixado no destaque` : 'Destaque automático');
+}
+
 /* ---------- adicionar escolhendo o status ---------- */
 let pickFn = null;
 function openPick(title, game, fn){
@@ -609,6 +629,7 @@ $('#pick').addEventListener('click', e => {
   if(e.target.id === 'pick'){ closePick(); return; }
   const t = e.target.closest('button'); if(!t) return;
   if(t.dataset.pcancel){ closePick(); return; }
+  if(t.dataset.hero !== undefined){ setHero(t.dataset.hero); return; }
   if(t.dataset.ptag){ applyTagBulk(t.dataset.ptag); return; }
   if(t.dataset.pst && pickFn){ const f = pickFn; closePick(); f(t.dataset.pst); }
 });
@@ -890,7 +911,7 @@ function renderInfo(){
       ${it.rating ? `<span class="lst" style="font-size:15px">${'★'.repeat(it.rating)}</span>` : ''}</div></div>
   ${p ? `<div class="iprog"><div class="prow"><b>${esc(p.long)}</b><span class="meta">${p.eps ? `${p.watched} de ${p.eps}` : ''}</span></div><div class="track" style="margin-top:8px"><i style="width:${Math.round((p.eps?p.spct:p.pct)*100)}%"></i></div></div>` : ''}
   ${a ? `<p class="air">${esc(a)}</p>` : ''}
-  <div class="iact">${act}<button class="btn sec" data-edit="${esc(it.id)}">Editar</button>${it.trailer ? `<a class="btn sec" href="${esc(it.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
+  <div class="iact">${act}${['assistindo','pausado','quero'].includes(it.status) ? `<button class="btn sec" data-pin="${esc(it.id)}">${db.settings.heroId === it.id ? 'Tirar do destaque' : 'Fixar no destaque'}</button>` : ''}<button class="btn sec" data-edit="${esc(it.id)}">Editar</button>${it.trailer ? `<a class="btn sec" href="${esc(it.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
   ${(it.genres||[]).length ? `<div class="prov">${it.genres.slice(0,5).map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
   ${(it.tags||[]).length ? `<div class="prov">${it.tags.map(x=>`<span class="chip">#${esc(x)}</span>`).join('')}</div>` : ''}
   <span class="lbl">Sinopse</span>${ov}
@@ -1126,6 +1147,7 @@ $('#info').addEventListener('click', e => {
   const t = e.target.closest('button'); if(!t) return;
   const ds = t.dataset, find = id => db.items.find(i => i.id === id);
   if(ds.close){ closeInfo(); return; }
+  if(ds.pin){ const on = db.settings.heroId !== ds.pin; db.settings.heroId = on ? ds.pin : ''; save(); render(); renderInfo(); const it = find(ds.pin); toast(on ? `${it.title} fixado no destaque` : 'Destaque automático'); return; }
   if(ds.sy){ ui.stats.y = +ds.sy; if(ui.stats.card) URL.revokeObjectURL(ui.stats.card.url); ui.stats.card = null; renderStats(); return; }
   if(ds.card){ buildCard(ds.card); return; }
   if(ds.cshare){ shareCard(false); return; }
@@ -1623,6 +1645,7 @@ $('#main').addEventListener('click', async e => {
   else if(ds.src){ ui.src = ds.src; ui.results = []; ui.lastQ = ''; if(ds.src !== 'tmdb' && ds.src !== 'anilist') ui.share = null; render(); }
   else if(ds.go){ ui.view = ds.go; render(); }
   else if(ds.skin){ setSkin(ds.skin); }
+  else if(ds.heroswap){ openHeroPick(); }
   else if(ds.dice){ openDice(); }
   else if(ds.catswap){ const it = find(ds.catswap); if(it && it.cat){ const undo = snapshot(it); const to = it.cat.now[0]; it.platform = to; it.cat = {has:true, now: it.cat.now}; it.updatedAt = Date.now(); save(); render(); toast(`${it.title}: agora em ${to}`, undo); } }
   else if(ds.catok){ const it = find(ds.catok); if(it && it.cat){ it.catOk = JSON.stringify(it.cat.now); it.updatedAt = Date.now(); save(); render(); } }
