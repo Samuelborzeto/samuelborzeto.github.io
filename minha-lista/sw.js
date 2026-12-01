@@ -1,10 +1,10 @@
-const V = 'minha-lista-v14';
+const V = 'minha-lista-v15';
 const IMG = 'minha-lista-capas';
 const FONTS = 'minha-lista-fontes';
 const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -40,7 +40,7 @@ self.addEventListener('fetch', e => {
 
   // Arquivos do próprio app: tenta a versão nova, cai no cache sem internet
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req).then(res => {
+    e.respondWith(fetch(req, {cache: 'no-cache'}).then(res => {
       if (!url.search) { const copy = res.clone(); caches.open(V).then(c => c.put(req, copy)); }
       return res;
     }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));

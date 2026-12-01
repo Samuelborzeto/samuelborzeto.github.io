@@ -2,6 +2,8 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
+const APP_V = '15';
+const APP_DATE = '01/12/2026';
 const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
 const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
 const isGame = it => it && it.type === 'jogo';
@@ -441,6 +443,9 @@ function vSettings(){
     <p class="note">A lista fica guardada só neste celular. O Exportar abre o Compartilhar do Android: escolha Drive para guardar a cópia. Último backup: ${esc(lb)}.</p>
     <p style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="exp">Exportar</button><button class="btn sec" id="imp">Importar</button></p></div>
   <div class="panel"><b>Agenda</b><p class="note">Gera um arquivo com as datas dos próximos episódios e estreias da sua lista para importar no Google Agenda. Para um título só, use "Pôr na agenda" na tela de detalhes.</p><p style="margin-top:10px"><button class="btn sec" data-ics="1">Baixar lançamentos (.ics)</button></p></div>
+  <div class="panel"><b>Versão do app</b>
+    <p class="note">Versão ${APP_V} (${APP_DATE}). Se eu disser que subi uma versão nova e aqui ainda aparecer a anterior, toque em Forçar atualização.</p>
+    <p><button class="btn sec" data-forceup="1">Forçar atualização</button></p></div>
   <div class="panel"><b>Atualizar dados</b>
     <p class="note">Busca episódios novos e datas de lançamento dos títulos em andamento. Também roda sozinho quando você abre o app (no máximo a cada 6 horas).</p>
     <p><button class="btn sec" id="refresh">Atualizar agora</button></p></div>
@@ -2064,6 +2069,7 @@ $('#main').addEventListener('click', async e => {
   if(ds.stats){ openStats(); return; }
   if(ds.syncon){ const v = ($('#syncTok').value||'').trim(); if(!v){ toast('Cole o token'); return; } db.settings.syncToken = v; db.settings.gistId = ''; saveLocal(); syncNow(true); return; }
   if(ds.syncnow){ syncNow(true); return; }
+  if(ds.forceup){ forceUpdate(); return; }
   if(ds.pradd){ addProfile($('#prNew').value); return; }
   if(ds.pruse){ switchProfile(ds.pruse); return; }
   if(ds.prren){ ui.prRen = ds.prren; ui.prDel = null; render(); const el = $('#prRenIn'); if(el){ el.focus(); el.select(); } return; }
@@ -2185,11 +2191,21 @@ $('#toast').addEventListener('click', e => { if(e.target.id === 'undoBtn' && und
   initDb();
   ui.view = db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista';
   applySkin();
+  if(/[?&]u=\d/.test(location.search)) history.replaceState(null, '', location.pathname);
   if(!handleShare() && !handleAct()) render();
   initBack();
   if(db.settings.syncToken) syncNow(false);
   if(Date.now() - (db.settings.lastRefresh||0) > 6*3600e3 && db.items.length) refreshAll(false);
 })();
+async function forceUpdate(){
+  toast('Baixando a versão nova…');
+  try{ clearTimeout(saveTimer); saveTimer = null; await writeNow(); }catch(e){}
+  try{ const regs = navigator.serviceWorker ? await navigator.serviceWorker.getRegistrations() : []; await Promise.all(regs.map(r => r.unregister())); }catch(e){}
+  try{ const ks = await caches.keys(); await Promise.all(ks.filter(k => /^minha-lista-v/.test(k)).map(k => caches.delete(k))); }catch(e){}
+  location.replace(location.pathname + '?u=' + Date.now());
+}
+/* quando um service worker novo assume, recarrega uma vez para usar os arquivos novos */
+if('serviceWorker' in navigator){ let reloaded = false; const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if(!had || reloaded || draft) return; reloaded = true; try{ writeNow(); }catch(e){} location.reload(); }); }
 function _state(){ return {db, ui, PM, switchProfile, syncNow}; }
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
