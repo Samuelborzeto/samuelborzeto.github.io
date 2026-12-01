@@ -400,6 +400,18 @@ span.chip{display:inline-flex;align-items:center}
 .excard .ct{font-size:13px}
 .simadd{width:100%;height:36px;margin-top:6px;font-size:13px;padding:0 6px}
 
+/* escolher status ao adicionar */
+.pick{position:fixed;inset:0;z-index:40;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.5)}
+.pick.open{display:flex}
+.pick .box{width:100%;max-width:520px;background:var(--bg);color:var(--ink);border-radius:var(--r) var(--r) 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));border-top:var(--bw) solid var(--bc)}
+[data-skin=locadora] .pick .box{background:#fff;color:#14141a}
+.pick .box b{display:block;font-size:17px;margin-bottom:4px}
+.pick .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.ftog{display:flex;justify-content:space-between;align-items:center;width:100%;height:44px;margin-top:4px;padding:0 14px;background:var(--s1);color:var(--ink);border:1px solid var(--line);border-radius:var(--rs);font-size:14px}
+[data-skin=locadora] .ftog{background:#fff;color:#14141a;border:0}
+.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;padding:4px 0}
+.pick .opts .btn{height:52px;display:flex;align-items:center;justify-content:center;gap:8px}
+
 /* importação */
 .imp{display:flex;gap:10px;align-items:center;width:100%;background:var(--s1);color:var(--ink);border:var(--bw) solid var(--bc);border-radius:var(--rs);padding:10px;margin-top:6px;text-align:left}
 .imp .ck{width:24px;height:24px;flex:none;border-radius:6px;border:2px solid var(--mut);display:grid;place-items:center;font-weight:900;font-size:14px}
@@ -439,6 +451,7 @@ span.chip{display:inline-flex;align-items:center}
 <div class="sheet" id="sheet"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="sheet" id="info"></div>
+<div id="pick" class="pick" role="dialog" aria-label="Adicionar como"></div>
 <input type="file" id="imgPick" accept="image/*" hidden>
 <input type="file" id="jsonPick" accept="application/json,.json" hidden>
 <input type="file" id="csvPick" accept=".csv,text/csv,text/comma-separated-values,text/plain" hidden>
@@ -794,6 +807,22 @@ function vSettings(){
 const EX_TYPES = [['filme','Filmes'],['serie','Séries'],['anime','Animes']];
 const EX_SORT = [['pop','Populares'],['top','Mais bem avaliados'],['new','Lançamentos']];
 let provCache = null;
+const genreCache = {}, kwCache = {};
+const ANIME_KW = [['Isekai','isekai'],['Shounen','shounen'],['Slice of life','slice of life'],['Mecha','mecha'],['Esportes','sports anime'],['Romance','romance']];
+async function genres(mt){
+  if(genreCache[mt]) return genreCache[mt];
+  const d = await tmdb('/genre/' + mt + '/list');
+  return genreCache[mt] = (d.genres || []).filter(g => g.id !== 16);
+}
+async function kwIds(q){
+  const k = q.toLowerCase().trim();
+  if(kwCache[k] !== undefined) return kwCache[k];
+  const d = await tmdb('/search/keyword', {query:k});
+  const res = d.results || [];
+  const exact = res.filter(x => x.name.toLowerCase() === k);
+  const pick = (exact.length ? exact : res.filter(x => x.name.toLowerCase().includes(k))).slice(0,3).map(x => x.id);
+  return kwCache[k] = pick.length ? pick.join('|') : '';
+}
 async function provIds(){
   if(provCache) return provCache;
   const [m, t] = await Promise.all([tmdb('/watch/providers/movie', {watch_region:'BR'}), tmdb('/watch/providers/tv', {watch_region:'BR'})]);
@@ -803,7 +832,7 @@ async function provIds(){
   return provCache;
 }
 function exState(){
-  if(!ui.ex){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x)); ui.ex = {plat: pl[0] || 'Netflix', type:'filme', sort:'pop', page:1, results:[], loading:false, done:false, err:''}; }
+  if(!ui.ex){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x)); ui.ex = {plat: pl[0] || 'Netflix', type:'filme', sort:'pop', genre:'', kw:null, kwText:'', page:1, results:[], loading:false, done:false, err:''}; }
   return ui.ex;
 }
 async function exLoad(more){
@@ -820,8 +849,14 @@ async function exLoad(more){
     if(ex.sort === 'pop') params.sort_by = 'popularity.desc';
     if(ex.sort === 'top'){ params.sort_by = 'vote_average.desc'; params['vote_count.gte'] = '300'; }
     if(ex.sort === 'new'){ params.sort_by = mt === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'; params[mt === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = today; params['vote_count.gte'] = '5'; }
-    if(ex.type === 'anime'){ params.with_genres = '16'; params.with_original_language = 'ja'; }
+    if(ex.type === 'anime'){ params.with_genres = '16' + (ex.genre ? ',' + ex.genre : ''); params.with_original_language = 'ja'; }
+    else if(ex.genre) params.with_genres = ex.genre;
     if(ex.type === 'serie') params.without_genres = '16';
+    if(ex.kw){
+      if(!ex.kw.ids){ ex.kw.ids = await kwIds(ex.kw.q); }
+      if(!ex.kw.ids){ ex.err = `Não achei o tema "${ex.kw.label}" no TMDB. Tente o nome em inglês.`; ex.loading = false; ex.done = true; render(); return; }
+      params.with_keywords = ex.kw.ids;
+    }
     const d = await tmdb('/discover/' + mt, params);
     const got = (d.results||[]).map(x => tmdbRes(Object.assign({media_type: mt}, x)));
     ex.results = ex.results.concat(got.filter(g => !ex.results.some(r => r.sourceId === g.sourceId)));
@@ -835,13 +870,26 @@ function vExplore(){
   const ex = exState();
   const plats = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x));
   if(!ex.results.length && !ex.loading && !ex.err && !ex.done) setTimeout(() => exLoad(false));
+  const mtG = ex.type === 'filme' ? 'movie' : 'tv';
+  const gl = genreCache[mtG];
+  const gName = ex.genre && gl ? (gl.find(g => String(g.id) === ex.genre) || {}).name : '';
+  const fsum = [gName, ex.kw && ex.kw.label].filter(Boolean).join(' · ');
+  if(!gl) genres(mtG).then(() => { if(ui.view === 'add' && ui.src === 'explore') render(); }).catch(() => {});
   const grid = ex.results.map((r, i) => { const has = db.items.some(x => x.source === r.source && x.sourceId === r.sourceId);
     return `<div class="excard"><button class="card" data-expv="${i}" aria-label="Ver detalhes de ${esc(r.title)}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:12px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
       <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.year)}</div></button>
-      ${has ? '<span class="cm c-assistindo" style="display:block;padding:9px 0">Na lista</span>' : `<button class="btn sec simadd" data-exadd="${i}">+ Quero ver</button>`}</div>`; }).join('');
+      ${has ? '<span class="cm c-assistindo" style="display:block;padding:9px 0">Na lista</span>' : `<button class="btn sec simadd" data-exadd="${i}">+ Adicionar</button>`}</div>`; }).join('');
   return `<span class="lbl" style="margin-top:0">Plataforma</span>
     <div class="chips">${plats.map(p => `<button class="chip ${ex.plat===p?'on':''}" data-explat="${esc(p)}">${esc(p)}</button>`).join('')}</div>
     <div class="chips">${EX_TYPES.map(([k,n]) => `<button class="chip ${ex.type===k?'on':''}" data-extype="${k}">${n}</button>`).join('')}<span style="width:8px;flex:none"></span>${EX_SORT.map(([k,n]) => `<button class="chip ${ex.sort===k?'on':''}" data-exsort="${k}">${n}</button>`).join('')}</div>
+    <button class="ftog" data-exf="1" aria-expanded="${!!ex.fopen}"><span>Filtros${fsum ? ': <b>' + esc(fsum) + '</b>' : ''}</span><span aria-hidden="true">${ex.fopen ? '▲' : '▼'}</span></button>
+    ${ex.fopen ? `<span class="lbl">Gênero</span>
+    <div class="chips">${gl ? [['','Todos'], ...gl.map(g => [String(g.id), g.name])].map(([k,n]) => `<button class="chip ${ex.genre===k?'on':''}" data-exgenre="${k}">${esc(n)}</button>`).join('') : '<span class="note">Carregando…</span>'}</div>
+    <span class="lbl">Tema</span>
+    ${ex.type === 'anime' ? `<div class="chips">${ANIME_KW.map(([n,q]) => `<button class="chip ${ex.kw && ex.kw.q===q?'on':''}" data-exkw="${esc(q)}" data-exkwl="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
+    <form class="sform" id="kwform" style="margin-top:6px"><input class="inp" id="kwq" placeholder="Outro tema (ex.: isekai, vampire, heist)" value="${esc(ex.kw && !ANIME_KW.some(a=>a[1]===ex.kw.q) ? ex.kw.label : '')}" autocomplete="off"><button class="btn sec">${ex.kw ? 'Trocar' : 'Filtrar'}</button></form>
+    ` : ''}
+    ${fsum ? `<p class="note" style="margin-top:6px"><button class="linkbtn" data-exkwclear="1">Limpar filtros</button></p>` : ''}
     ${ex.err ? `<p class="note">${esc(ex.err)}</p>` : ''}
     <div class="exgrid">${grid}</div>
     ${ex.loading ? '<p class="note" style="margin-top:12px">Carregando…</p>' : !ex.done && ex.results.length ? '<p style="margin-top:14px"><button class="btn sec wide" data-exmore="1">Carregar mais</button></p>' : ''}
@@ -857,6 +905,51 @@ async function exAdd(r, btn){
     db.items.unshift(it); save(); render();
     toast(`${it.title}: no Quero ver`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); toast('Desfeito'); });
   }catch(e){ toast(e.message); btn.disabled = false; btn.textContent = '+ Quero ver'; }
+}
+
+/* ---------- adicionar escolhendo o status ---------- */
+let pickFn = null;
+function openPick(title, game, fn){
+  pickFn = fn;
+  const opts = (game ? [['quero','Quero jogar'],['assistindo','Jogando'],['pausado','Pausado'],['concluido','Zerado']] : [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Já vi']]);
+  $('#pick').innerHTML = `<div class="box"><b class="hf">${esc(title)}</b><span class="note">Adicionar como:</span>
+    <div class="opts">${opts.map(([k,n]) => `<button class="btn ${k==='quero'?'':'sec'}" data-pst="${k}"><span class="dot b-${k}"></span>${n}</button>`).join('')}</div>
+    <button class="btn sec wide" data-pcancel="1">Cancelar</button></div>`;
+  $('#pick').classList.add('open');
+}
+function closePick(){ $('#pick').classList.remove('open'); pickFn = null; }
+$('#pick').addEventListener('click', e => {
+  if(e.target.id === 'pick'){ closePick(); return; }
+  const t = e.target.closest('button'); if(!t) return;
+  if(t.dataset.pcancel){ closePick(); return; }
+  if(t.dataset.pst && pickFn){ const f = pickFn; closePick(); f(t.dataset.pst); }
+});
+function applyStatus(it, st){
+  it.status = st; it.addedAt = it.updatedAt = Date.now();
+  if(st === 'quero') it.order = queue().length;
+  if(isGame(it)) it.track = st === 'assistindo' || st === 'pausado';
+  else if(it.type !== 'filme' && it.seasons && it.seasons.length){
+    if(st === 'concluido'){ it.seasons.forEach(s => { if(+s.eps) s.watched = +s.eps; }); it.track = false; }
+    else if(st === 'assistindo' || st === 'pausado') it.track = true;
+  }
+}
+async function addAs(r, st, opts){
+  opts = opts || {};
+  const it = opts.item || (r.source === 'tmdb' ? await fromTmdb(r) : r.source === 'rawg' ? fromRawg(r) : r.source === 'wikidata' ? fromWiki(r) : await fromAnilist(r));
+  Object.keys(it).forEach(k => { if(k[0] === '_') delete it[k]; });
+  if(opts.anime) it.type = 'anime';
+  if(opts.plat && !it.platform) it.platform = opts.plat;
+  applyStatus(it, st);
+  db.items.unshift(it); save(); render(); if(opts.after) opts.after();
+  toast(`${it.title}: ${sname(it)}${st === 'assistindo' && it.track ? '. Ajuste o episódio em Editar' : ''}`, () => { db.items = db.items.filter(x => x.id !== it.id); save(); render(); if(opts.after) opts.after(); toast('Desfeito'); });
+}
+function pickAdd(r, btn, opts){
+  const game = r.source === 'wikidata' || r.source === 'rawg';
+  openPick(r.title, game, async st => {
+    if(btn){ btn.disabled = true; btn.textContent = 'Adicionando…'; }
+    try{ await addAs(r, st, opts); }
+    catch(e){ toast(e.message); if(btn){ btn.disabled = false; btn.textContent = '+ Adicionar'; } }
+  });
 }
 
 /* ---------- importação da Netflix ---------- */
@@ -1043,7 +1136,7 @@ function simHtml(it){
   return `<span class="lbl">Parecidos com este</span><div class="row-scroll">${sc.map((r, i) => { const has = db.items.find(x => x.source === r.source && x.sourceId === r.sourceId);
     return `<div class="mini"><button class="card" data-simpv="${i}" aria-label="Ver detalhes de ${esc(r.title)}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:11px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
       <div class="ct">${esc(r.title)}</div><div class="cm">${esc([r.kind, r.year].filter(Boolean).join(' · '))}</div></button>
-      ${has ? '<span class="cm c-assistindo">Na lista</span>' : `<button class="btn sec simadd" data-sim="${i}">+ Quero ver</button>`}</div>`; }).join('')}</div>`;
+      ${has ? '<span class="cm c-assistindo">Na lista</span>' : `<button class="btn sec simadd" data-sim="${i}">+ Adicionar</button>`}</div>`; }).join('')}</div>`;
 }
 async function loadSim(it){
   if(simCache[it.id] || !['tmdb','anilist'].includes(it.source)) return;
@@ -1171,7 +1264,7 @@ function renderPreview(){
       ${d && d.vote ? `<span class="meta">Nota do público: ${String(Math.round(d.vote*10)/10).replace('.',',')}/10</span>` : ''}
       ${d && d.facts.length ? `<span class="meta">${esc(d.facts.join(' · '))}</span>` : ''}</div></div>
   <div class="iact">${has ? `<button class="btn" data-pvopen="${esc(has.id)}">Ver na minha lista</button>`
-    : `<button class="btn" data-pvadd="1">${game ? '+ Quero jogar' : '+ Quero ver'}</button><button class="btn sec" data-pvedit="1">Adicionar e editar</button>`}
+    : `<button class="btn" data-pvadd="1">+ Adicionar</button><button class="btn sec" data-pvedit="1">Adicionar e editar</button>`}
     ${d && d.trailer ? `<a class="btn sec" href="${esc(d.trailer)}" target="_blank" rel="noopener">Trailer</a>` : ''}</div>
   ${d && d.prov.length ? `<span class="lbl">${game ? 'Plataformas' : 'Onde assistir no Brasil (assinatura)'}</span><div class="prov" style="margin-top:0">${d.prov.map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
   ${d && !d.prov.length && d.rent.length ? `<span class="lbl">Para alugar ou comprar</span><div class="prov" style="margin-top:0">${d.rent.slice(0,5).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div>` : ''}
@@ -1241,7 +1334,14 @@ $('#info').addEventListener('click', e => {
   if(ds.pvback){ const b = ui.pv && ui.pv.back; ui.pv = null; if(b && b.infoId){ const it = find(b.infoId); if(it){ openInfo(it); return; } } closeInfo(); return; }
   if(ds.pvopen){ const it = find(ds.pvopen); ui.pv = null; if(it) openInfo(it); return; }
   if(ds.simpv){ const cur = db.items.find(i => i.id === ui.infoId); const r = cur && simCache[cur.id] && simCache[cur.id][+ds.simpv]; if(r) openPreview(r); return; }
-  if(ds.pvedit || ds.pvadd){
+  if(ds.pvadd){
+    const pv = ui.pv; if(!pv) return;
+    openPick(pv.r.title, pv.r.source === 'wikidata' || pv.r.source === 'rawg', async st => {
+      try{ const it = await pvItem(); await addAs(pv.r, st, {item: it, after: () => { if(ui.pv) renderPreview(); }}); }catch(err){ toast(err.message); }
+    });
+    return;
+  }
+  if(ds.pvedit){
     t.disabled = true; t.textContent = 'Adicionando…';
     (async () => {
       try{
@@ -1258,7 +1358,7 @@ $('#info').addEventListener('click', e => {
   if(ds.plus){ const it = find(ds.plus); if(it) plusOne(it); return; }
   if(ds.done){ const it = find(ds.done); if(it) markDone(it); return; }
   if(ds.edit){ const it = find(ds.edit); closeInfo(); if(it) openEditor(it, false); return; }
-  if(ds.sim){ const it = db.items.find(i => i.id === ui.infoId); const r = it && simCache[it.id] && simCache[it.id][+ds.sim]; if(r) addSim(r, t); return; }
+  if(ds.sim){ const it = db.items.find(i => i.id === ui.infoId); const r = it && simCache[it.id] && simCache[it.id][+ds.sim]; if(r) pickAdd(r, t, {after: () => { if(ui.infoId) renderInfo(); }}); return; }
   if(ds.start){ const it = find(ds.start); if(!it) return; it.next = false; const undo = snapshot(it); it.status = 'assistindo'; it.updatedAt = Date.now(); save(); render(); renderInfo(); toast(`${it.title}: ${sname(it)}`, undo); return; }
   if(ds.dtime){ ui.dice.time = ds.dtime; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
   if(ds.dtype){ ui.dice.type = ds.dtype; ui.dice.result = null; ui.dice.empty = false; renderDice(); return; }
@@ -1560,6 +1660,7 @@ function initBack(){
   pushGuard();
   window.addEventListener('popstate', () => {
     if(exitArmed){ return; }
+    if($('#pick').classList.contains('open')){ closePick(); pushGuard(); return; }
     if(draft){ closeSheet(); pushGuard(); return; }
     if(ui.pv && ui.pv.back && ui.pv.back.infoId){ const it = db.items.find(i => i.id === ui.pv.back.infoId); ui.pv = null; if(it) openInfo(it); else closeInfo(); pushGuard(); return; }
     if($('#info').classList.contains('open')){ closeInfo(); pushGuard(); return; }
@@ -1593,10 +1694,14 @@ $('#main').addEventListener('click', async e => {
   else if(ds.skin){ setSkin(ds.skin); }
   else if(ds.dice){ openDice(); }
   else if(ds.explat){ exState().plat = ds.explat; exLoad(false); }
-  else if(ds.extype){ exState().type = ds.extype; exLoad(false); }
+  else if(ds.extype){ const ex = exState(); if(ex.type !== ds.extype){ ex.genre = ''; } ex.type = ds.extype; exLoad(false); }
   else if(ds.exsort){ exState().sort = ds.exsort; exLoad(false); }
   else if(ds.exmore){ exLoad(true); }
-  else if(ds.exadd){ const r = ui.ex && ui.ex.results[+ds.exadd]; if(r) exAdd(r, t); }
+  else if(ds.exgenre !== undefined){ exState().genre = ds.exgenre; exLoad(false); }
+  else if(ds.exkw){ const ex = exState(); ex.kw = ex.kw && ex.kw.q === ds.exkw ? null : {q: ds.exkw, label: ds.exkwl}; exLoad(false); }
+  else if(ds.exkwclear){ const ex = exState(); ex.kw = null; ex.genre = ''; exLoad(false); }
+  else if(ds.exf){ const ex = exState(); ex.fopen = !ex.fopen; render(); }
+  else if(ds.exadd){ const r = ui.ex && ui.ex.results[+ds.exadd]; if(r) pickAdd(r, t, {plat: ui.ex.plat, anime: ui.ex.type === 'anime'}); }
   else if(ds.more){ ui.src = ds.more; search(ui.lastQ); }
   else if(ds.start){ const it = find(ds.start); if(it){ const undo = snapshot(it); it.status = 'assistindo'; it.next = false; it.updatedAt = Date.now(); save(); render(); window.scrollTo(0,0); toast(`${it.title}: ${sname(it)}`, undo); } }
   else if(ds.qup || ds.qdown){ moveQueue(ds.qup || ds.qdown, ds.qup ? -1 : 1); }
@@ -1626,7 +1731,7 @@ $('#main').addEventListener('change', e => {
   if(e.target.id === 'fp'){ ui.plat = e.target.value; render(); }
   if(e.target.id === 'fo'){ ui.sort = e.target.value; render(); }
 });
-$('#main').addEventListener('submit', e => { e.preventDefault(); const q = $('#sq').value.trim(); if(q) search(q); });
+$('#main').addEventListener('submit', e => { e.preventDefault(); if(e.target.id === 'kwform'){ const q = $('#kwq').value.trim(); const ex = exState(); ex.kw = q ? {q, label:q} : null; exLoad(false); return; } const q = $('#sq').value.trim(); if(q) search(q); });
 
 $('#sheet').addEventListener('click', e => {
   const t = e.target.closest('button'); if(!t || !draft) return;
