@@ -469,7 +469,7 @@ const statusList = game => game ? STATUS.map(([k])=>[k, GNAME[k]]) : STATUS.filt
 const SNAME = Object.fromEntries(STATUS);
 const TYPES = [['filme','Filme'],['serie','Série'],['anime','Anime'],['jogo','Jogo']];
 const TNAME = Object.fromEntries(TYPES);
-const DEF_PLAT = ['Netflix','Prime Video','Disney+','Max','Crunchyroll','Globoplay','Apple TV+','Paramount+','YouTube','Outra'];
+const DEF_PLAT = ['Cinema','Netflix','Prime Video','Disney+','Max','Crunchyroll','Globoplay','Apple TV+','Paramount+','YouTube','Outra'];
 const DEF_GPLAT = ['PS5','PS4','Xbox Series','Xbox One','Nintendo Switch','PC (Steam)','PC (Epic)','PC (Game Pass)','Celular','Outra'];
 const RAWG_MAP = {'PlayStation 5':'PS5','PlayStation 4':'PS4','Xbox Series S/X':'Xbox Series','Xbox One':'Xbox One','Nintendo Switch':'Nintendo Switch','PC':'PC (Steam)','iOS':'Celular','Android':'Celular','macOS':'PC (Steam)','Linux':'PC (Steam)'};
 const PROV_MAP = {'Amazon Prime Video':'Prime Video','Amazon Prime Video with Ads':'Prime Video','Disney Plus':'Disney+','Apple TV Plus':'Apple TV+','Apple TV':'Apple TV+','Paramount Plus':'Paramount+','HBO Max':'Max','Netflix Standard with Ads':'Netflix','Netflix basic with Ads':'Netflix'};
@@ -510,13 +510,14 @@ function save(){
   db.savedAt = Date.now();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    saveTimer = null;
     const json = JSON.stringify(db);
     IDB.set('db', JSON.parse(json)).catch(() => toast('Não consegui salvar no aparelho'));
     try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); else localStorage.removeItem(KEY); }catch(e){}
   }, 120);
   if(!persistAsked && navigator.storage && navigator.storage.persist){ persistAsked = true; navigator.storage.persist().catch(()=>{}); }
 }
-window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); const json = JSON.stringify(db); IDB.set('db', JSON.parse(json)).catch(()=>{}); try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); }catch(e){} } });
+window.addEventListener('pagehide', () => { if(saveTimer){ clearTimeout(saveTimer); saveTimer = null; const json = JSON.stringify(db); IDB.set('db', JSON.parse(json)).catch(()=>{}); try{ if(json.length < 4.5e6) localStorage.setItem(KEY, json); }catch(e){} } });
 
 const ui = {view: db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista', status:'todos', type:'todos', plat:'', sort:'recente', q:'', src:'all', results:[], searching:false, lastQ:'', share:null, imp:null};
 let draft = null, draftNew = false, delArm = false, installEvt = null;
@@ -804,7 +805,8 @@ function vSettings(){
 }
 
 /* ---------- explorar por plataforma (TMDB discover, catálogo do Brasil) ---------- */
-const EX_TYPES = [['filme','Filmes'],['serie','Séries'],['anime','Animes']];
+const EX_TYPES = [['filme','Filmes'],['serie','Séries'],['anime','Animes'],['jogo','Jogos']];
+const EX_GPLAT = [['','Todas'],['PC (Steam)','PC'],['PS5','PS5'],['Xbox Series','Xbox Series'],['Nintendo Switch','Switch'],['Nintendo Switch 2','Switch 2']];
 const EX_SORT = [['pop','Populares'],['top','Mais bem avaliados'],['new','Lançamentos']];
 let provCache = null;
 const genreCache = {}, kwCache = {};
@@ -832,7 +834,7 @@ async function provIds(){
   return provCache;
 }
 function exState(){
-  if(!ui.ex){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x)); ui.ex = {plat: pl[0] || 'Netflix', type:'filme', sort:'pop', genre:'', kw:null, kwText:'', page:1, results:[], loading:false, done:false, err:''}; }
+  if(!ui.ex){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra','Cinema'].includes(x)); ui.ex = {plat: pl[0] || 'Netflix', type:'filme', sort:'pop', csort:'now', gplat:'', gsort:'new', genre:'', kw:null, kwText:'', page:1, results:[], loading:false, done:false, err:''}; }
   return ui.ex;
 }
 async function exLoad(more){
@@ -840,15 +842,23 @@ async function exLoad(more){
   if(!more){ ex.page = 1; ex.results = []; ex.done = false; }
   ex.loading = true; ex.err = ''; render();
   try{
-    const ids = await provIds();
-    const pid = ids[ex.plat];
+    if(ex.type === 'jogo'){ await exLoadGames(ex); ex.loading = false; render(); return; }
+    const cinema = ex.plat === 'Cinema';
+    const ids = cinema ? {} : await provIds();
+    const pid = cinema ? 'cinema' : ids[ex.plat];
     if(!pid){ ex.err = `Não achei ${ex.plat} no catálogo do Brasil do TMDB.`; ex.loading = false; ex.done = true; render(); return; }
     const mt = ex.type === 'filme' ? 'movie' : 'tv';
     const today = new Date().toISOString().slice(0,10);
-    const params = {watch_region:'BR', with_watch_providers:pid, with_watch_monetization_types:'flatrate', page:String(ex.page), include_adult:'false'};
-    if(ex.sort === 'pop') params.sort_by = 'popularity.desc';
-    if(ex.sort === 'top'){ params.sort_by = 'vote_average.desc'; params['vote_count.gte'] = '300'; }
-    if(ex.sort === 'new'){ params.sort_by = mt === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'; params[mt === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = today; params['vote_count.gte'] = '5'; }
+    const params = cinema ? {region:'BR', with_release_type:'2|3', page:String(ex.page), include_adult:'false', sort_by:'popularity.desc'}
+      : {watch_region:'BR', with_watch_providers:pid, with_watch_monetization_types:'flatrate', page:String(ex.page), include_adult:'false'};
+    if(cinema){
+      const day = n => new Date(Date.now() + n*864e5).toISOString().slice(0,10);
+      if(ex.csort === 'now'){ params['release_date.gte'] = day(-42); params['release_date.lte'] = day(0); }
+      else { params['release_date.gte'] = day(1); params['release_date.lte'] = day(150); params.sort_by = 'popularity.desc'; }
+    }
+    else if(ex.sort === 'pop') params.sort_by = 'popularity.desc';
+    if(!cinema && ex.sort === 'top'){ params.sort_by = 'vote_average.desc'; params['vote_count.gte'] = '300'; }
+    if(!cinema && ex.sort === 'new'){ params.sort_by = mt === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc'; params[mt === 'movie' ? 'primary_release_date.lte' : 'first_air_date.lte'] = today; params['vote_count.gte'] = '5'; }
     if(ex.type === 'anime'){ params.with_genres = '16' + (ex.genre ? ',' + ex.genre : ''); params.with_original_language = 'ja'; }
     else if(ex.genre) params.with_genres = ex.genre;
     if(ex.type === 'serie') params.without_genres = '16';
@@ -865,10 +875,40 @@ async function exLoad(more){
   }catch(e){ ex.err = e.message; }
   ex.loading = false; render();
 }
+/* lançamentos de jogos: Wikidata (sem chave), ordenados pela quantidade de páginas da Wikipédia (aproxima popularidade) */
+async function exLoadGames(ex){
+  if(ex.page > 1){ ex.done = true; return; }
+  const day = n => new Date(Date.now() + n*864e5).toISOString().slice(0,10) + 'T00:00:00Z';
+  const [a, b] = ex.gsort === 'new' ? [day(-120), day(0)] : [day(1), day(400)];
+  const q = `SELECT ?g ?gLabel (MIN(?d) AS ?date) (SAMPLE(?steam) AS ?st) (MAX(?links) AS ?lk) (GROUP_CONCAT(DISTINCT ?pl; separator="|") AS ?plats) WHERE {
+  ?g wdt:P31 wd:Q7889; wikibase:sitelinks ?links; p:P577 ?s. ?s psv:P577 ?v. ?v wikibase:timeValue ?d; wikibase:timePrecision ?prec.
+  FILTER(?prec >= 10 && ?d >= "${a}"^^xsd:dateTime && ?d <= "${b}"^^xsd:dateTime && ?links >= 2)
+  OPTIONAL { ?g wdt:P1733 ?steam }
+  OPTIONAL { ?g wdt:P400 ?p. ?p rdfs:label ?pl. FILTER(lang(?pl) = "en") }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "pt-br,pt,en". }
+} GROUP BY ?g ?gLabel ORDER BY DESC(?lk) LIMIT 150`;
+  const u = new URL('https://query.wikidata.org/sparql'); u.searchParams.set('query', q); u.searchParams.set('format', 'json');
+  const res = await fetch(u, {headers:{Accept:'application/sparql-results+json'}});
+  if(!res.ok) throw new Error('Wikidata respondeu ' + res.status);
+  const d = await res.json();
+  const rows = (d.results && d.results.bindings) || [];
+  const list = rows.map(x => {
+    const plats = [...new Set(String(x.plats ? x.plats.value : '').split('|').filter(Boolean).map(n => WIKI_PLAT[n] || n))];
+    const date = x.date ? x.date.value.slice(0,10) : '';
+    const steam = x.st && x.st.value;
+    const id = x.g.value.split('/').pop();
+    return {source:'wikidata', sourceId:id, title:x.gLabel ? x.gLabel.value : id, year:date.slice(0,4), date, kind:'Jogo', plats,
+      extra: plats.slice(0,3).join(', '), poster: steam ? `https://cdn.akamai.steamstatic.com/steam/apps/${encodeURIComponent(steam)}/library_600x900.jpg` : ''};
+  }).filter(r => !/^Q\d+$/.test(r.title) && (!ex.gplat || r.plats.includes(ex.gplat)));
+  ex.results = list.slice(0, 60);
+  ex.done = true;
+  if(!list.length) ex.err = 'Nenhum jogo encontrado com esse filtro.';
+}
 function vExplore(){
-  if(!db.settings.tmdbKey.trim()) return `<div class="panel"><b>Falta a chave do TMDB</b><p class="note">O Explorar usa o catálogo do TMDB por plataforma. Cole a chave em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
+  if(!db.settings.tmdbKey.trim() && !(ui.ex && ui.ex.type === 'jogo')) return `<div class="chips"><button class="chip" data-extype="jogo">Ver lançamentos de jogos</button></div><div class="panel"><b>Falta a chave do TMDB</b><p class="note">O Explorar usa o catálogo do TMDB por plataforma. Cole a chave em Ajustes.</p><p style="margin-top:10px"><button class="btn sec" data-go="ajustes">Ir para Ajustes</button></p></div>`;
   const ex = exState();
-  const plats = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra'].includes(x));
+  const isG = ex.type === 'jogo', isC = !isG && ex.plat === 'Cinema';
+  const plats = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra','Cinema'].includes(x));
   if(!ex.results.length && !ex.loading && !ex.err && !ex.done) setTimeout(() => exLoad(false));
   const mtG = ex.type === 'filme' ? 'movie' : 'tv';
   const gl = genreCache[mtG];
@@ -877,23 +917,29 @@ function vExplore(){
   if(!gl) genres(mtG).then(() => { if(ui.view === 'add' && ui.src === 'explore') render(); }).catch(() => {});
   const grid = ex.results.map((r, i) => { const has = db.items.some(x => x.source === r.source && x.sourceId === r.sourceId);
     return `<div class="excard"><button class="card" data-expv="${i}" aria-label="Ver detalhes de ${esc(r.title)}"><span class="poster"><span class="ph" style="--h:${hash(r.title)%360};font-size:12px">${esc(r.title)}</span>${r.poster ? `<img src="${esc(r.poster)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
-      <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.year)}</div></button>
+      <div class="ct">${esc(r.title)}</div><div class="cm">${esc(r.date && (ex.gsort === 'soon' && isG || isC) ? r.date.split('-').reverse().join('/') : r.year)}</div></button>
       ${has ? '<span class="cm c-assistindo" style="display:block;padding:9px 0">Na lista</span>' : `<button class="btn sec simadd" data-exadd="${i}">+ Adicionar</button>`}</div>`; }).join('');
-  return `<span class="lbl" style="margin-top:0">Plataforma</span>
-    <div class="chips">${plats.map(p => `<button class="chip ${ex.plat===p?'on':''}" data-explat="${esc(p)}">${esc(p)}</button>`).join('')}</div>
-    <div class="chips">${EX_TYPES.map(([k,n]) => `<button class="chip ${ex.type===k?'on':''}" data-extype="${k}">${n}</button>`).join('')}<span style="width:8px;flex:none"></span>${EX_SORT.map(([k,n]) => `<button class="chip ${ex.sort===k?'on':''}" data-exsort="${k}">${n}</button>`).join('')}</div>
-    <button class="ftog" data-exf="1" aria-expanded="${!!ex.fopen}"><span>Filtros${fsum ? ': <b>' + esc(fsum) + '</b>' : ''}</span><span aria-hidden="true">${ex.fopen ? '▲' : '▼'}</span></button>
+  const platRow = isG ? EX_GPLAT.map(([k,n]) => `<button class="chip ${ex.gplat===k?'on':''}" data-exgplat="${esc(k)}">${esc(n)}</button>`).join('')
+    : ['Cinema', ...plats].map(p => `<button class="chip ${ex.plat===p?'on':''}" data-explat="${esc(p)}">${esc(p)}</button>`).join('');
+  const sortRow = isG ? [['new','Lançamentos'],['soon','Em breve']].map(([k,n]) => `<button class="chip ${ex.gsort===k?'on':''}" data-exgsort="${k}">${n}</button>`).join('')
+    : isC ? [['now','Em cartaz'],['soon','Em breve']].map(([k,n]) => `<button class="chip ${ex.csort===k?'on':''}" data-excsort="${k}">${n}</button>`).join('')
+    : EX_SORT.map(([k,n]) => `<button class="chip ${ex.sort===k?'on':''}" data-exsort="${k}">${n}</button>`).join('');
+  return `<div class="chips">${EX_TYPES.map(([k,n]) => `<button class="chip ${ex.type===k?'on':''}" data-extype="${k}">${n}</button>`).join('')}</div>
+    <span class="lbl" style="margin-top:4px">${isG ? 'Plataforma do jogo' : 'Onde'}</span>
+    <div class="chips">${platRow}</div>
+    <div class="chips">${sortRow}</div>
+    ${isG ? '' : `<button class="ftog" data-exf="1" aria-expanded="${!!ex.fopen}"><span>Filtros${fsum ? ': <b>' + esc(fsum) + '</b>' : ''}</span><span aria-hidden="true">${ex.fopen ? '▲' : '▼'}</span></button>
     ${ex.fopen ? `<span class="lbl">Gênero</span>
     <div class="chips">${gl ? [['','Todos'], ...gl.map(g => [String(g.id), g.name])].map(([k,n]) => `<button class="chip ${ex.genre===k?'on':''}" data-exgenre="${k}">${esc(n)}</button>`).join('') : '<span class="note">Carregando…</span>'}</div>
     <span class="lbl">Tema</span>
     ${ex.type === 'anime' ? `<div class="chips">${ANIME_KW.map(([n,q]) => `<button class="chip ${ex.kw && ex.kw.q===q?'on':''}" data-exkw="${esc(q)}" data-exkwl="${esc(n)}">${esc(n)}</button>`).join('')}</div>` : ''}
     <form class="sform" id="kwform" style="margin-top:6px"><input class="inp" id="kwq" placeholder="Outro tema (ex.: isekai, vampire, heist)" value="${esc(ex.kw && !ANIME_KW.some(a=>a[1]===ex.kw.q) ? ex.kw.label : '')}" autocomplete="off"><button class="btn sec">${ex.kw ? 'Trocar' : 'Filtrar'}</button></form>
     ` : ''}
-    ${fsum ? `<p class="note" style="margin-top:6px"><button class="linkbtn" data-exkwclear="1">Limpar filtros</button></p>` : ''}
+    ${fsum ? `<p class="note" style="margin-top:6px"><button class="linkbtn" data-exkwclear="1">Limpar filtros</button></p>` : ''}`}
     ${ex.err ? `<p class="note">${esc(ex.err)}</p>` : ''}
     <div class="exgrid">${grid}</div>
     ${ex.loading ? '<p class="note" style="margin-top:12px">Carregando…</p>' : !ex.done && ex.results.length ? '<p style="margin-top:14px"><button class="btn sec wide" data-exmore="1">Carregar mais</button></p>' : ''}
-    <p class="note" style="margin-top:14px;font-size:12px">Catálogo do Brasil, títulos inclusos na assinatura. Dados: TMDB (fonte de disponibilidade: JustWatch).</p>`;
+    <p class="note" style="margin-top:14px;font-size:12px">${isG ? 'Lançamentos de jogos: Wikidata, ordenados pelos mais conhecidos. Capas: Steam.' : isC ? 'Filmes nos cinemas do Brasil. Dados: TMDB.' : 'Catálogo do Brasil, títulos inclusos na assinatura. Dados: TMDB (fonte de disponibilidade: JustWatch).'}</p>`;
 }
 async function exAdd(r, btn){
   btn.disabled = true; btn.textContent = 'Adicionando…';
@@ -1482,7 +1528,7 @@ const aniTitle = m => (m.title && (m.title.english || m.title.romaji)) || 'Sem t
 const FMT = {TV:'Série de TV', TV_SHORT:'Curta', ONA:'Web', MOVIE:'Filme', OVA:'OVA', SPECIAL:'Especial', MUSIC:'Clipe'};
 
 const tmdbRes = r => ({source:'tmdb', sourceId:r.media_type+'/'+r.id, mt:r.media_type, id:r.id,
-  title:r.title||r.name, year:(r.release_date||r.first_air_date||'').slice(0,4),
+  title:r.title||r.name, year:(r.release_date||r.first_air_date||'').slice(0,4), date:(r.release_date||r.first_air_date||''),
   kind: r.media_type==='movie' ? 'Filme' : ((r.genre_ids||[]).includes(16) && r.original_language==='ja' ? 'Anime' : 'Série'),
   extra: (r.original_title||r.original_name) !== (r.title||r.name) ? (r.original_title||r.original_name) : '',
   poster: r.poster_path ? IMG + r.poster_path : ''});
@@ -1693,15 +1739,20 @@ $('#main').addEventListener('click', async e => {
   else if(ds.go){ ui.view = ds.go; render(); }
   else if(ds.skin){ setSkin(ds.skin); }
   else if(ds.dice){ openDice(); }
-  else if(ds.explat){ exState().plat = ds.explat; exLoad(false); }
-  else if(ds.extype){ const ex = exState(); if(ex.type !== ds.extype){ ex.genre = ''; } ex.type = ds.extype; exLoad(false); }
+  else if(ds.explat){ const ex = exState(); ex.plat = ds.explat; if(ds.explat === 'Cinema') ex.type = 'filme'; exLoad(false); }
+  else if(ds.extype){ const ex = exState(); if(ex.type !== ds.extype){ ex.genre = ''; ex.kw = null; } ex.type = ds.extype;
+    if(ex.plat === 'Cinema' && ds.extype !== 'filme'){ const pl = (db.settings.platforms||DEF_PLAT).filter(x => !['YouTube','Outra','Cinema'].includes(x)); ex.plat = pl[0] || 'Netflix'; }
+    exLoad(false); }
+  else if(ds.exgplat !== undefined){ exState().gplat = ds.exgplat; exLoad(false); }
+  else if(ds.exgsort){ exState().gsort = ds.exgsort; exLoad(false); }
+  else if(ds.excsort){ exState().csort = ds.excsort; exLoad(false); }
   else if(ds.exsort){ exState().sort = ds.exsort; exLoad(false); }
   else if(ds.exmore){ exLoad(true); }
   else if(ds.exgenre !== undefined){ exState().genre = ds.exgenre; exLoad(false); }
   else if(ds.exkw){ const ex = exState(); ex.kw = ex.kw && ex.kw.q === ds.exkw ? null : {q: ds.exkw, label: ds.exkwl}; exLoad(false); }
   else if(ds.exkwclear){ const ex = exState(); ex.kw = null; ex.genre = ''; exLoad(false); }
   else if(ds.exf){ const ex = exState(); ex.fopen = !ex.fopen; render(); }
-  else if(ds.exadd){ const r = ui.ex && ui.ex.results[+ds.exadd]; if(r) pickAdd(r, t, {plat: ui.ex.plat, anime: ui.ex.type === 'anime'}); }
+  else if(ds.exadd){ const r = ui.ex && ui.ex.results[+ds.exadd]; if(r) pickAdd(r, t, {plat: ui.ex.type === 'jogo' ? (ui.ex.gplat || '') : ui.ex.plat, anime: ui.ex.type === 'anime'}); }
   else if(ds.more){ ui.src = ds.more; search(ui.lastQ); }
   else if(ds.start){ const it = find(ds.start); if(it){ const undo = snapshot(it); it.status = 'assistindo'; it.next = false; it.updatedAt = Date.now(); save(); render(); window.scrollTo(0,0); toast(`${it.title}: ${sname(it)}`, undo); } }
   else if(ds.qup || ds.qdown){ moveQueue(ds.qup || ds.qdown, ds.qup ? -1 : 1); }
@@ -1713,7 +1764,7 @@ $('#main').addEventListener('click', async e => {
     const r = ui.results[+ds.pick]; if(!r) return;
     openPreview(r, ui.share && ui.share.platform);
   }
-  else if(ds.expv){ const r = ui.ex && ui.ex.results[+ds.expv]; if(r) openPreview(r, ui.ex.plat); }
+  else if(ds.expv){ const r = ui.ex && ui.ex.results[+ds.expv]; if(r) openPreview(r, ui.ex.type === 'jogo' ? ui.ex.gplat : ui.ex.plat); }
   else if(t.id === 'manualGo') openEditor(newItem({}), true);
   else if(t.id === 'csvGo') $('#csvPick').click();
   else if(t.id === 'impCancel'){ ui.imp = null; render(); }
@@ -1781,6 +1832,7 @@ $('#toast').addEventListener('click', e => { if(e.target.id === 'undoBtn' && und
     if(saved && Array.isArray(saved.items) && (saved.savedAt||0) >= (db.savedAt||0)) db = {items:saved.items, settings:Object.assign(blank().settings, saved.settings), savedAt:saved.savedAt||0};
     else if(db.items.length) save();
   }catch(e){}
+  if(!db.settings.cinemaAdded){ if(!db.settings.platforms.includes('Cinema')) db.settings.platforms.unshift('Cinema'); db.settings.cinemaAdded = true; save(); }
   ui.view = db.items.some(i=>i.status==='assistindo') ? 'assistindo' : 'lista';
   applySkin();
   if(!handleShare()) render();
