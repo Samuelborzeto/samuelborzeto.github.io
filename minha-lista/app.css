@@ -517,3 +517,14 @@ h2 small .linkbtn{font-size:13px}
 .herox .btn{max-width:100%;min-width:0;box-sizing:border-box;padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:0}
 [data-skin=pixel] .herox .btn{font-size:11px}
 [data-skin=locadora] .herox .btn,[data-skin=manga] .herox .btn{font-size:14px}
+.big{height:auto;min-height:56px;line-height:1.15;padding:8px 12px;overflow-wrap:anywhere}
+.hero-l .big{height:auto;min-height:46px}
+[data-skin=rpg] .hero-l .big{font-size:16px;letter-spacing:0}
+h2 .h2t{min-width:0;flex:1 1 auto}
+h2 small{flex:none;white-space:nowrap}
+[data-skin=rpg] h2{font-size:17px}
+.pill.sst{margin-left:6px}
+.sst-cancelada{background:rgba(217,58,58,.18);color:#ff8a8a}
+.sst-encerrada{background:rgba(127,127,127,.2)}
+.sst-continua,.sst-em-produção{background:rgba(60,190,110,.18);color:#6fe0a0}
+[data-skin=locadora] .sst-cancelada{color:#b3261e}[data-skin=locadora] .sst-continua,[data-skin=locadora] .sst-em-produção{color:#1d7a43}
