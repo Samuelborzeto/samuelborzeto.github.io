@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
-const APP_V = '18';
+const APP_V = '19';
 const APP_DATE = '01/12/2026';
 const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
 const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
@@ -26,6 +26,7 @@ const SKINS = {
   manga:   {name:'Mangá', brand:'Minha Lista', count:n=>`VOL. ${n}`, kick:'', more:'Continua…', paused:'Em hiato', plus:'+1 EP!', done:'FIM!', plusG:'+1 HORA!', doneG:'ZEREI!', kickG:'', navW:'Assistindo', navL:'Lista', theme:'#f6f3ea', sw:'background:radial-gradient(circle,rgba(0,0,0,.3) 1px,transparent 1.3px) 0 0/5px 5px,#f6f3ea;color:#111;font-family:\'Dela Gothic One\',Impact,sans-serif;border-bottom:3px solid #111'},
   neon:    {name:'Neon Sunset', brand:'Minha Lista', count:n=>`${n} ${n===1?'título':'títulos'}`, kick:'Assistindo agora', more:'Continuar', paused:'Pausados', plus:'+1 episódio', done:'Marcar como concluído', plusG:'+1 hora', doneG:'Zerei!', kickG:'Jogando agora', navW:'Assistindo', navL:'Lista', theme:'#ff4fa3', sw:'background:linear-gradient(160deg,#ff8a3d,#ff4fa3 45%,#5b1f8f);color:#fff;font-family:Bungee,Impact,sans-serif', hero:'cinema'},
   pixel:   {name:'8-bit', brand:'MINHA LISTA', count:n=>`x${n}`, kick:'PLAYER 1', more:'CONTINUAR?', paused:'JOGO SALVO', plus:'+1 EP', done:'FIM', plusG:'+1 HORA', doneG:'ZERADO!', kickG:'PLAYER 1', navW:'Assistindo', navL:'Lista', theme:'#d82800', sw:'background:#10106a;color:#f8b800;font-family:\'Press Start 2P\',monospace;font-size:9px;line-height:1.5;border-bottom:3px solid #fff', hero:'manga'},
+  revista: {name:'Revista', brand:'Minha Lista', count:n=>`Nº ${n}`, kick:'Vendo agora', start:'Começar a ver', more:'Em andamento', paused:'Na gaveta', plus:'+1 episódio', done:'Terminei', plusG:'+1 hora', doneG:'Zerei', kickG:'Jogando agora', navW:'Assistindo', navL:'Arquivo', theme:'#f3efe6', sw:'background:#f3efe6;color:#16140f;font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:600;border-bottom:2px solid #d4361e', hero:'cinema'},
   rpg:     {name:'RPG', brand:'Minha Lista', count:n=>`${n} no inventário`, kick:'Missão atual', start:'Aceitar missão', startG:'Aceitar missão', more:'Missões em andamento', paused:'Missões pausadas', plus:'+1 episódio', done:'Missão cumprida', plusG:'+1 hora', doneG:'Missão cumprida', kickG:'Missão atual', navW:'Assistindo', navL:'Inventário', theme:'#10206a', sw:'background:linear-gradient(180deg,#2b4cb0,#10206a);color:#ffd75e;font-family:Cinzel,Georgia,serif;font-weight:700;border-bottom:3px solid #e8e8ff', hero:'locadora'}
 };
 const SKIN_ORDER = ['cinema','locadora','manga','neon','pixel','rpg'];
