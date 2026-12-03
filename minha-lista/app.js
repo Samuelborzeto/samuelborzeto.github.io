@@ -2,8 +2,8 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY = 'minhalista.v1';
-const APP_V = '19';
-const APP_DATE = '01/12/2026';
+const APP_V = '20';
+const APP_DATE = '03/12/2026';
 const STATUS = [['quero','Quero ver'],['assistindo','Assistindo'],['pausado','Pausado'],['concluido','Concluído'],['platinado','Platinado'],['largado','Largado']];
 const GNAME = {quero:'Quero jogar', assistindo:'Jogando', pausado:'Pausado', concluido:'Zerado', platinado:'Platinado', largado:'Largado'};
 const isGame = it => it && it.type === 'jogo';

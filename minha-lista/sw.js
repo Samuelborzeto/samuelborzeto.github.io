@@ -1,7 +1,7 @@
-const V = 'minha-lista-v19';
+const V = 'minha-lista-v20';
 const IMG = 'minha-lista-capas';
 const FONTS = 'minha-lista-fontes';
-const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const SHELL = ['./', './index.html', './app.css', './app.js', './manifest.webmanifest', './icon-v2-192.png', './icon-v2-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting()));
